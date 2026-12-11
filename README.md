@@ -1,23 +1,180 @@
-# AI 게시판 도우미
+# 정글 보드 · AI 게시판 도우미
 
-게시판 데이터를 활용해 RAG, MCP, Agent를 학습하고 구현하는 개인 프로젝트입니다.
+정글 학습 Q&A를 나누는 게시판에 RAG, MCP, Agent를 연결하는 개인 프로젝트입니다.
+
+현재 **Day 1 게시판**을 구현했습니다. AI 기능은 준비 중이며 직접 채울 학습 과제는 [TODO.md](TODO.md)에 있습니다.
 
 ## 사용 기술
 
-- Backend: 
-- Frontend: 
-- Database: 
-- LLM API 및 벡터 검색 구성: 
+- Backend: Python 3.12+, FastAPI, SQLAlchemy, psycopg, Pydantic
+- Frontend: React, React Router, Vite, CSS
+- Database: PostgreSQL (DB 이름 `ai_board`, 기본 포트 `5432`)
+- AI / Vector Store: 이후 학습 단계에서 결정
+- 검증: pytest API 테스트, Vite production build
 
-## 구현 목표
+Node.js는 22.12 이상 또는 24 LTS를 권장합니다. 아래 명령은 Windows PowerShell에서 실행합니다.
 
-- 게시글 목록, 상세 조회, 작성 및 댓글 작성
-- 게시글과 댓글을 검색하고 출처를 제시하는 RAG 질의응답
-- 게시판 기능을 노출하는 MCP tool
-- 도구를 선택하고 실행하는 Agent
-- 작성 중인 글의 중복 가능성, 추천 제목, 추천 태그를 제안하는 AI 점검
+## 실행 방법
 
-## 진행 상태
+### 1. PostgreSQL 준비
 
-프로젝트 초기 설정 단계입니다. 실행 방법, 환경 변수, API 목록, 테스트 결과는 구현에 맞춰 추가합니다.
+설치한 PostgreSQL 서버를 실행하고 `ai_board` 데이터베이스가 있는지 확인하세요. 이미 만들었다면 다시 만들지 않습니다. 없다면 pgAdmin Query Tool 등에서 다음 SQL을 한 번 실행합니다.
+
+```sql
+CREATE DATABASE ai_board;
+```
+
+### 2. 백엔드 설정
+
+저장소 루트에서:
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r backend/requirements-dev.txt
+Copy-Item backend/.env.example backend/.env
+```
+
+이미 `.venv`와 `backend/.env`가 있다면 다시 만들거나 덮어쓰지 마세요. `backend/.env`를 열어 PostgreSQL 설치 시 지정한 사용자와 비밀번호를 입력합니다.
+
+```dotenv
+DB_HOST=127.0.0.1
+DB_PORT=5432
+DB_NAME=ai_board
+DB_USER=postgres
+DB_PASSWORD=설치할_때_정한_비밀번호
+CORS_ORIGINS=["http://localhost:5173","http://127.0.0.1:5173"]
+```
+
+실제 `.env`는 Git에서 제외합니다. 비밀번호의 `#`나 공백이 해석되지 않도록 필요하면 값을 따옴표로 감싸세요. 연결 URL은 코드에서 구성하므로 비밀번호를 URL 인코딩할 필요는 없습니다.
+
+### 3. Seed 데이터와 API 실행
+
+```powershell
+cd backend
+..\.venv\Scripts\python.exe -m app.seed
+..\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+```
+
+- API 문서: <http://127.0.0.1:8000/docs>
+- DB 연결 확인: <http://127.0.0.1:8000/api/health>
+- seed는 **게시글 32개와 각 글의 댓글 1개**를 추가합니다. 다시 실행해도 seed를 중복 생성하지 않고 사용자가 쓴 글도 삭제하지 않습니다.
+- OS, 네트워크, 알고리즘, DB, React, RAG, MCP, Agent 주제와 함께 유사 질문, 댓글에 답이 있는 글, 긴 문서 분할용 글을 포함합니다.
+- Day 1에서는 서버 시작/seed 시 없는 테이블을 만듭니다. 기존 테이블 구조를 변경하지는 않습니다. 이후 모델 변경 시 Alembic migration을 도입하세요.
+
+### 4. 프론트엔드 실행
+
+새 터미널을 열고 저장소 루트에서:
+
+```powershell
+cd frontend
+npm ci
+npm run dev
+```
+
+<http://127.0.0.1:5173>에 접속합니다. Vite가 `/api` 요청을 백엔드 `127.0.0.1:8000`으로 전달합니다. 프론트만 실행하면 실제 데이터 조회·저장은 동작하지 않습니다.
+
+## 화면과 완료 범위
+
+| 화면 | 주소 | 기능 |
+|---|---|---|
+| 게시판 | `/` | 제목·본문 검색, 최신순 목록, 작성자·태그·작성일·댓글 수, 페이지 이동 |
+| 게시글 상세 | `/posts/:id` | 본문·댓글 조회, 댓글 등록 |
+| 게시글 작성 | `/posts/new` | 제목·본문·작성자·쉼표로 구분한 태그 입력 및 저장 |
+| AI 도우미 | `/assistant` | 다음 단계 기능 안내 |
+
+AI 점검과 AI 요약 버튼은 비활성화 상태입니다. 현재 목록 검색은 키워드 검색이며 embedding/RAG가 아닙니다. 로그인과 회원가입은 구현 범위에 포함하지 않습니다.
+
+제목 200자, 작성자 50자, 본문·댓글 20,000자, 태그 최대 10개·각 30자까지 입력할 수 있습니다. 공백만 있는 필수값은 거절하고 태그 양끝 공백과 중복은 제거합니다. 저장 실패 시 작성 중인 입력을 유지합니다. 날짜는 시간대 정보와 함께 저장하고 화면에서는 한국 시간으로 표시합니다.
+
+## API
+
+| Method | Path | 역할 |
+|---|---|---|
+| GET | `/api/health` | DB 연결 확인 |
+| GET | `/api/stats` | 전체 게시글·댓글 수 |
+| GET | `/api/posts?q=&page=1&page_size=9` | 목록·검색·페이지 조회 |
+| GET | `/api/posts/{id}` | 본문·댓글 상세 조회 |
+| POST | `/api/posts` | 게시글 저장 |
+| POST | `/api/posts/{id}/comments` | 댓글 저장 |
+
+목록 응답은 `{items, total, page, page_size}`입니다. `page_size`는 최대 50입니다. 검색은 제목과 본문을 대상으로 하며 `%`, `_`는 와일드카드가 아닌 문자로 검색합니다.
+
+게시글 작성 요청 예시:
+
+```json
+{
+  "title": "스레드 전환 비용이 궁금합니다",
+  "body": "프로세스 전환과 어떤 차이가 있나요?",
+  "author": "정글러",
+  "tags": ["운영체제", "스레드"]
+}
+```
+
+댓글 요청은 `{"author": "동료", "body": "댓글 내용"}`입니다. 생성 성공은 201, 없는 글은 404, 잘못된 입력은 422, 실행 중 DB 오류는 503을 반환합니다.
+
+## 데이터 구조와 코드
+
+```text
+backend/
+  app/
+    config.py       # 환경 변수
+    database.py     # PostgreSQL 연결, 요청별 세션
+    models.py       # posts, comments
+    schemas.py      # 요청 검증, 응답 모델
+    services.py     # 게시판 로직; MCP에서도 재사용할 지점
+    main.py         # FastAPI 경로, 오류 처리, CORS
+    seed.py         # 32개 seed와 댓글; 재실행 가능
+    ai/             # 직접 구현할 RAG, MCP, Agent TODO
+  tests/            # 게시판 API 검증
+frontend/
+  src/
+    App.jsx         # 목록, 상세, 작성, 도우미 안내
+    api.js          # API 요청과 오류 메시지
+    styles.css      # PC·모바일 스타일
+TODO.md             # 학습 과제 4개와 완료 기준
+```
+
+- `posts`: id, title, body, author, tags(JSONB 문자열 배열), created_at, seed_key
+- `comments`: id, post_id(FK), author, body, created_at
+- `seed_key`는 seed 중복 생성을 막는 내부 필드로 사용자 API 응답에 노출하지 않습니다.
+- 별도의 태그 테이블과 벡터 테이블은 아직 없습니다.
+
+## 검증 방법
+
+백엔드 API 테스트:
+
+```powershell
+cd backend
+..\.venv\Scripts\python.exe -m pytest -q
+```
+
+기본 테스트는 격리된 메모리 SQLite를 사용하며 실제 `ai_board` DB에 연결하지 않습니다. 글 생성→조회→댓글, 검색·페이지 이동, 잘못된 입력, 없는 게시글, seed 재실행을 확인합니다. 앱 실행 시 DB는 항상 PostgreSQL입니다.
+
+실제 PostgreSQL에서도 같은 테스트를 실행할 수 있습니다. `TEST_DATABASE_URL`은 **테이블이 없는 전용 테스트 DB**로만 지정하세요. 테스트는 테이블을 만들고 끝나면 제거합니다. 테이블이 이미 있으면 시작을 거절합니다. `ai_board` 주소는 사용하지 마세요.
+
+프론트 빌드:
+
+```powershell
+cd frontend
+npm run build
+```
+
+수동 확인 순서:
+
+1. seed 실행 후 목록과 페이지 이동, 검색 결과를 확인합니다.
+2. 새 글을 작성하고 상세 화면에서 제목·본문·작성자·태그를 확인합니다.
+3. 댓글을 추가하고 새로고침 후 유지되는지 확인합니다.
+4. 존재하지 않는 게시글과 검색 결과가 없는 경우를 확인합니다.
+5. 모바일 너비에서 작성 폼과 목록이 화면 밖으로 넘치지 않는지 확인합니다.
+
+## 이후 학습과 발표 기록
+
+[TODO.md](TODO.md)의 네 과제를 진행하며 아래 항목을 추가하세요.
+
+- RAG 문서 구조, chunk 기준, embedding·검색 방식, 출처 및 근거 부족 처리
+- MCP tool 목록, 입력 검증, 오류 응답, 호출 예시
+- Agent 요청 분류, 도구 실행 루프, 종료 조건, 실행 로그
+- 작성 초안 → AI 점검 → 제안 확인 → 게시글 저장 통합 시나리오
+- 테스트 질문 5개와 실제 실행 결과
+- 배운 점, 한계점과 개선 아이디어
 
