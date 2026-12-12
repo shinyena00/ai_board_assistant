@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from pydantic import Field
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy import URL
 
@@ -18,10 +18,14 @@ class Settings(BaseSettings):
     db_user: str = "postgres"
     db_password: str = ""
     cors_origins: list[str] = ["http://localhost:5173", "http://127.0.0.1:5173"]
+    openai_api_key: SecretStr = SecretStr("")
+    openai_model: str = ""
+    embedding_model: str = "text-embedding-3-small"
+    ai_timeout_seconds: float = Field(default=30, gt=0, le=120)
 
     @property
     def database_url(self) -> URL:
-        # URL.create handles special characters in passwords without URL escaping.
+        
         return URL.create(
             "postgresql+psycopg",
             username=self.db_user,

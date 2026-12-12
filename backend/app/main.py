@@ -21,10 +21,10 @@ logger = logging.getLogger(__name__)
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     try:
-        # Day 1 bootstrap only. Schema changes later need migrations.
+        
         Base.metadata.create_all(bind=engine)
     except SQLAlchemyError:
-        # Never log a connection URL or database exception containing credentials.
+        
         raise RuntimeError(
             "PostgreSQL 연결 실패: backend/.env, ai_board DB와 PostgreSQL 실행 상태를 확인하세요."
         ) from None

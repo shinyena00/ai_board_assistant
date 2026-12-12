@@ -8,7 +8,7 @@ from .schemas import BoardStats, CommentCreate, PostCreate, PostPage, PostSummar
 def list_posts(db: Session, *, q: str, page: int, page_size: int) -> PostPage:
     filters = []
     if q.strip():
-        # Treat %, _ and backslashes as literal characters, not LIKE wildcards.
+       
         term = q.strip().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
         pattern = f"%{term}%"
         filters.append(or_(Post.title.ilike(pattern, escape="\\"), Post.body.ilike(pattern, escape="\\")))

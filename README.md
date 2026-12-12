@@ -2,7 +2,7 @@
 
 정글 학습 Q&A를 나누는 게시판에 RAG, MCP, Agent를 연결하는 개인 프로젝트입니다.
 
-현재 **Day 1 게시판**을 구현했습니다. AI 기능은 준비 중이며 직접 채울 학습 과제는 [TODO.md](TODO.md)에 있습니다.
+현재 **Day 1 게시판과 Day 2 AI 준비 스크립트**를 구현했습니다. 웹의 AI 기능은 아직 준비 중이며 남은 학습 과제는 [TODO.md](TODO.md)에 있습니다.
 
 ## 사용 기술
 
@@ -178,6 +178,65 @@ npm run build
 5. 모바일 너비에서 작성 폼과 목록이 화면 밖으로 넘치지 않는지 확인합니다.
 
 ## 이후 학습과 발표 기록
+
+### Day 2 실행 순서
+
+아래 명령은 `backend`에서 실행합니다. 가상환경이 없다면 먼저 위의 설치 과정을 진행하세요.
+
+1. **문서 변환 먼저 확인 (API 키·DB 접속 불필요)**
+
+```powershell
+..\.venv\Scripts\python.exe -m app.ai.index_posts --seed
+```
+
+게시글·댓글을 합쳐 chunk로 나누고 저장소 루트의 `.local/day2-documents.json`에 저장합니다. `--seed`의 게시글 ID는 예제용으로 실제 DB ID와 다를 수 있습니다. 이 파일은 Git에서 제외됩니다.
+
+```powershell
+# 실제 PostgreSQL 데이터를 읽으려면 --seed 생략
+..\.venv\Scripts\python.exe -m app.ai.index_posts
+# 분할 크기와 overlap 비교
+..\.venv\Scripts\python.exe -m app.ai.index_posts --seed --chunk-size 500 --overlap 100
+```
+
+분할 크기는 본문·댓글 문자열의 문자 수 기준입니다. 제목·태그 헤더는 각 chunk에 추가하므로 최종 `text`는 해당 크기보다 길 수 있습니다. 토큰 기준 분할이나 문단 경계 처리는 아직 구현하지 않았습니다.
+
+2. **기존 `backend/.env`에 AI 설정 추가** — DB 비밀번호를 덮어쓰지 마세요.
+
+```dotenv
+OPENAI_API_KEY=발급한_API_키
+OPENAI_MODEL=접근_가능한_Responses_API_모델_ID
+EMBEDDING_MODEL=text-embedding-3-small
+AI_TIMEOUT_SECONDS=30
+```
+
+모델 ID는 API 프로젝트에서 사용 가능한 값을 입력하세요. 텍스트 생성에는 Responses API, embedding에는 Embeddings API를 사용합니다. [공식 시작 문서](https://developers.openai.com/api/docs/quickstart), [Embedding 문서](https://developers.openai.com/api/docs/guides/embeddings)를 참고하세요. 첫 연결 설정에 추가 도움이 필요하면 OpenAI Developers 플러그인도 사용할 수 있습니다.
+
+3. **단순 LLM 호출과 embedding 한 개 확인 (외부 API 사용)**
+
+```powershell
+..\.venv\Scripts\python.exe -m app.ai.llm
+..\.venv\Scripts\python.exe -m app.ai.llm --question "문맥 교환이 뭐야?"
+..\.venv\Scripts\python.exe -m app.ai.llm --embed
+```
+
+LLM 답변은 아직 게시판 검색을 거치지 않습니다. API 호출에는 사용 요금이 발생할 수 있습니다. 키·모델 누락, 인증·연결·시간 초과 오류는 안전한 메시지로 표시합니다.
+
+4. **게시글 한 개의 chunk를 embedding하여 저장**
+
+```powershell
+..\.venv\Scripts\python.exe -m app.ai.index_posts --limit 1 --embed
+```
+
+결과는 `.local/day2-index.json`에 문서·출처·embedding 모델·벡터와 함께 저장됩니다. 전체 게시글을 처리하려면 `--limit 1`을 생략합니다. 재실행하면 해당 snapshot을 교체하며, `--embed` 실행은 매번 embedding을 새로 생성합니다. 벡터 DB 저장·top-k 검색·출처가 있는 답변·변경 글 자동 재인덱싱은 Day 3 이후 과제입니다.
+
+관련 코드:
+
+- `app/ai/llm.py`: 단순 텍스트 생성, embedding 생성, API 오류 처리
+- `app/ai/rag.py`: 문서 구성과 chunk 분할
+- `app/ai/index_posts.py`: 데이터 조회 → 문서 변환 → 선택적 embedding → 로컬 JSON 저장
+- `tests/test_day2.py`: 분할 누락·출처·응답 순서·오류 처리 테스트 (외부 API 호출 없음)
+
+### 남은 학습 과제
 
 [TODO.md](TODO.md)의 네 과제를 진행하며 아래 항목을 추가하세요.
 
