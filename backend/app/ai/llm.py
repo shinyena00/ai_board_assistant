@@ -1,4 +1,4 @@
-"""Run from backend/: python -m app.ai.llm [--embed]."""
+"""backend 폴더에서 python -m app.ai.llm [--embed]로 Gemini 호출을 확인합니다."""
 
 import argparse
 
@@ -8,14 +8,20 @@ from ..config import settings
 
 
 class AIError(RuntimeError):
-    """Safe, user-facing error; never includes API keys or raw responses."""
+    """API 키와 원본 응답을 포함하지 않는 사용자 안내용 오류입니다."""
 
 
 def create_client() -> OpenAI:
-    key = settings.openai_api_key.get_secret_value().strip()
+    key = settings.gemini_api_key.get_secret_value().strip()
     if not key:
-        raise AIError("backend/.env에 OPENAI_API_KEY를 입력하세요.")
-    return OpenAI(api_key=key, timeout=settings.ai_timeout_seconds, max_retries=0)
+        raise AIError("backend/.env에 GEMINI_API_KEY를 입력하세요.")
+    # OpenAI SDK의 호환 기능을 사용하되 요청은 Google 서버로만 보냅니다.
+    return OpenAI(
+        api_key=key,
+        base_url="https://generativelanguage.googleapis.com/v1beta/openai/",
+        timeout=settings.ai_timeout_seconds,
+        max_retries=0,
+    )
 
 
 def api_error_message(error: Exception) -> str:
@@ -25,10 +31,11 @@ def api_error_message(error: Exception) -> str:
         return "AI API에 연결하지 못했습니다. 네트워크와 인증서 설정을 확인하세요."
     if isinstance(error, APIStatusError):
         messages = {
+            400: "Gemini 요청 설정을 확인하세요. API 키, 모델 ID 또는 입력 형식이 잘못되었을 수 있습니다.",
             401: "API 키 인증에 실패했습니다.",
             403: "해당 API 또는 모델에 접근 권한이 없습니다.",
             404: "모델을 찾지 못했습니다. 설정한 모델 ID와 접근 권한을 확인하세요.",
-            429: "호출 한도 또는 API 사용 잔액을 확인하세요.",
+            429: "Gemini 호출 한도에 도달했습니다. AI Studio에서 무료 티어 할당량을 확인하세요.",
         }
         return messages.get(error.status_code, f"AI API 오류가 발생했습니다 (HTTP {error.status_code}).")
     return "AI API 요청에 실패했습니다."
@@ -37,20 +44,22 @@ def api_error_message(error: Exception) -> str:
 def generate_text(question: str) -> str:
     if not question.strip():
         raise ValueError("질문을 입력하세요.")
-    if not settings.openai_model.strip():
-        raise AIError("backend/.env의 OPENAI_MODEL에 사용 가능한 모델 ID를 입력하세요.")
+    if not settings.gemini_model.strip():
+        raise AIError("backend/.env의 GEMINI_MODEL에 사용 가능한 모델 ID를 입력하세요.")
     try:
         with create_client() as client:
-            response = client.responses.create(
-                model=settings.openai_model,
-                instructions="한국어로 간결하게 답하세요. 이 호출에는 게시판 검색 근거가 제공되지 않았습니다.",
-                input=question,
-                max_output_tokens=1024,
-                store=False,
+            response = client.chat.completions.create(
+                model=settings.gemini_model,
+                messages=[
+                    {"role": "system", "content": "한국어로 간결하게 답하세요. 이 호출에는 게시판 검색 근거가 제공되지 않았습니다."},
+                    {"role": "user", "content": question},
+                ],
+                max_tokens=2048,
             )
-            if not response.output_text.strip():
+            answer = response.choices[0].message.content if response.choices else None
+            if not answer or not answer.strip():
                 raise AIError("텍스트 답변이 없습니다. 출력 토큰 한도와 응답 상태를 확인하세요.")
-            return response.output_text
+            return answer
     except (APIConnectionError, APIStatusError) as error:
         raise AIError(api_error_message(error)) from None
 
@@ -61,16 +70,15 @@ def embed_texts(texts: list[str]) -> list[list[float]]:
     vectors = []
     try:
         with create_client() as client:
-            # Small batches make failures and ordering easier to inspect in Day 2.
-            for start in range(0, len(texts), 16):
-                batch = texts[start:start + 16]
+            # Gemini 호환 응답은 index가 생략될 수 있습니다.
+            # Embedding 2가 여러 문자열을 합치지 않도록 한 번에 한 문자열만 보냅니다.
+            for text in texts:
                 response = client.embeddings.create(
-                    model=settings.embedding_model, input=batch, encoding_format="float",
+                    model=settings.embedding_model, input=text, encoding_format="float",
                 )
-                data = sorted(response.data, key=lambda item: item.index)
-                if [item.index for item in data] != list(range(len(batch))):
-                    raise AIError("embedding 응답 개수 또는 순서가 입력과 일치하지 않습니다.")
-                vectors.extend(item.embedding for item in data)
+                if len(response.data) != 1:
+                    raise AIError("텍스트 한 개에 대한 embedding 벡터가 정확히 한 개여야 합니다.")
+                vectors.append(response.data[0].embedding)
         dimensions = {len(vector) for vector in vectors}
         if len(dimensions) != 1 or 0 in dimensions:
             raise AIError("embedding 벡터 차원이 일치하지 않습니다.")

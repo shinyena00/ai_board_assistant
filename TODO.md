@@ -7,7 +7,7 @@ Day 1 게시판은 AI 코드 없이 동작합니다. Day 2에는 문서 변환·
   - 800자 단위, 150자 overlap으로 분할합니다. 제목·태그 헤더는 각 chunk에 별도로 추가합니다.
   - `python -m app.ai.index_posts --seed`로 출력 JSON을 확인하고, 분할 크기를 바꾸면서 차이를 비교해보세요.
 - [ ] **Day 2 실제 API 호출 확인** — `backend/app/ai/llm.py`
-  - `.env`에 API 키와 접근 가능한 모델 ID를 입력하세요.
+  - `.env`에 Google AI Studio 키를 `GEMINI_API_KEY`로, 생성 모델을 `GEMINI_MODEL`로 입력하세요.
   - `python -m app.ai.llm`으로 답변, `python -m app.ai.llm --embed`로 벡터 차원을 확인하세요.
   - 외부 API는 자동 테스트에서 호출하지 않습니다. mock 테스트 통과와 실제 호출 성공은 별개입니다.
 - [ ] **2. Embedding 검색과 근거 기반 답변** — `backend/app/ai/rag.py`의 `retrieve`

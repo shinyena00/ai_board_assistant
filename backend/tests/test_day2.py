@@ -56,44 +56,73 @@ def mock_client(monkeypatch):
 
 def test_llm_uses_configured_model_and_returns_text(monkeypatch):
     llm, client = mock_client(monkeypatch)
-    monkeypatch.setattr(llm.settings, "openai_model", "test-model")
-    client.responses.create.return_value = SimpleNamespace(output_text="테스트 답변")
+    monkeypatch.setattr(llm.settings, "gemini_model", "test-model")
+    client.chat.completions.create.return_value = SimpleNamespace(
+        choices=[SimpleNamespace(message=SimpleNamespace(content="테스트 답변"))]
+    )
     assert llm.generate_text("질문") == "테스트 답변"
-    assert client.responses.create.call_args.kwargs["model"] == "test-model"
-    assert client.responses.create.call_args.kwargs["store"] is False
+    call = client.chat.completions.create.call_args.kwargs
+    assert call["model"] == "test-model"
+    assert call["messages"][-1] == {"role": "user", "content": "질문"}
 
 
 def test_missing_key_and_model_fail_before_network(monkeypatch):
     from app.ai import llm
 
-    monkeypatch.setattr(llm.settings, "openai_api_key", SecretStr(""))
-    monkeypatch.setattr(llm.settings, "openai_model", "")
-    with pytest.raises(llm.AIError, match="OPENAI_API_KEY"):
+    monkeypatch.setattr(llm.settings, "gemini_api_key", SecretStr(""))
+    monkeypatch.setattr(llm.settings, "gemini_model", "")
+    with pytest.raises(llm.AIError, match="GEMINI_API_KEY"):
         llm.create_client()
-    with pytest.raises(llm.AIError, match="OPENAI_MODEL"):
+    with pytest.raises(llm.AIError, match="GEMINI_MODEL"):
         llm.generate_text("질문")
 
 
-def test_embedding_preserves_order_across_batches(monkeypatch):
+def test_embedding_preserves_order_without_response_indices(monkeypatch):
     llm, client = mock_client(monkeypatch)
 
     def fake_embedding(**kwargs):
-        return SimpleNamespace(data=[
-            SimpleNamespace(index=index, embedding=[float(text), 1.0])
-            for index, text in reversed(list(enumerate(kwargs["input"])))
-        ])
+        assert isinstance(kwargs["input"], str)
+        # index가 생략된 응답도 입력 문자열과 일대일로 연결되어야 합니다.
+        return SimpleNamespace(data=[SimpleNamespace(embedding=[float(kwargs["input"]), 1.0])])
 
     client.embeddings.create.side_effect = fake_embedding
     vectors = llm.embed_texts([str(i) for i in range(17)])
     assert [vector[0] for vector in vectors] == list(range(17))
-    assert client.embeddings.create.call_count == 2
+    assert client.embeddings.create.call_count == 17
 
 
 def test_embedding_rejects_incomplete_response(monkeypatch):
     llm, client = mock_client(monkeypatch)
     client.embeddings.create.return_value = SimpleNamespace(data=[])
-    with pytest.raises(llm.AIError, match="개수 또는 순서"):
+    with pytest.raises(llm.AIError, match="정확히 한 개"):
         llm.embed_texts(["질문"])
+
+
+def test_single_embedding_accepts_null_index(monkeypatch):
+    llm, client = mock_client(monkeypatch)
+    client.embeddings.create.return_value = SimpleNamespace(
+        data=[SimpleNamespace(index=None, embedding=[0.1, 0.2])]
+    )
+    assert llm.embed_texts(["문맥 교환"]) == [[0.1, 0.2]]
+
+
+def test_embedding_rejects_multiple_results_for_one_text(monkeypatch):
+    llm, client = mock_client(monkeypatch)
+    client.embeddings.create.return_value = SimpleNamespace(data=[
+        SimpleNamespace(embedding=[0.1]), SimpleNamespace(embedding=[0.2]),
+    ])
+    with pytest.raises(llm.AIError, match="정확히 한 개"):
+        llm.embed_texts(["질문"])
+
+
+def test_embedding_rejects_inconsistent_dimensions(monkeypatch):
+    llm, client = mock_client(monkeypatch)
+    client.embeddings.create.side_effect = [
+        SimpleNamespace(data=[SimpleNamespace(embedding=[0.1, 0.2])]),
+        SimpleNamespace(data=[SimpleNamespace(embedding=[0.3])]),
+    ]
+    with pytest.raises(llm.AIError, match="차원이 일치"):
+        llm.embed_texts(["질문", "본문"])
 
 
 def test_timeout_is_safe_user_facing_error(monkeypatch):
@@ -101,7 +130,23 @@ def test_timeout_is_safe_user_facing_error(monkeypatch):
 
     llm, client = mock_client(monkeypatch)
     client.embeddings.create.side_effect = APITimeoutError(
-        request=httpx.Request("POST", "https://api.openai.com/v1/embeddings")
+        request=httpx.Request("POST", "https://generativelanguage.googleapis.com/v1beta/openai/embeddings")
     )
     with pytest.raises(llm.AIError, match="시간이 초과"):
         llm.embed_texts(["질문"])
+
+
+def test_client_sends_requests_to_google_only(monkeypatch):
+    from app.ai import llm
+
+    monkeypatch.setattr(llm.settings, "gemini_api_key", SecretStr("test-key"))
+    with llm.create_client() as client:
+        assert str(client.base_url) == "https://generativelanguage.googleapis.com/v1beta/openai/"
+
+
+def test_empty_text_response_has_clear_error(monkeypatch):
+    llm, client = mock_client(monkeypatch)
+    monkeypatch.setattr(llm.settings, "gemini_model", "test-model")
+    client.chat.completions.create.return_value = SimpleNamespace(choices=[])
+    with pytest.raises(llm.AIError, match="텍스트"):
+        llm.generate_text("질문")

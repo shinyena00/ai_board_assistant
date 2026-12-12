@@ -203,13 +203,13 @@ npm run build
 2. **기존 `backend/.env`에 AI 설정 추가** — DB 비밀번호를 덮어쓰지 마세요.
 
 ```dotenv
-OPENAI_API_KEY=발급한_API_키
-OPENAI_MODEL=접근_가능한_Responses_API_모델_ID
-EMBEDDING_MODEL=text-embedding-3-small
+GEMINI_API_KEY=Google_AI_Studio에서_발급한_API_키
+GEMINI_MODEL=gemini-3.5-flash-lite
+EMBEDDING_MODEL=gemini-embedding-2
 AI_TIMEOUT_SECONDS=30
 ```
 
-모델 ID는 API 프로젝트에서 사용 가능한 값을 입력하세요. 텍스트 생성에는 Responses API, embedding에는 Embeddings API를 사용합니다. [공식 시작 문서](https://developers.openai.com/api/docs/quickstart), [Embedding 문서](https://developers.openai.com/api/docs/guides/embeddings)를 참고하세요. 첫 연결 설정에 추가 도움이 필요하면 OpenAI Developers 플러그인도 사용할 수 있습니다.
+Google AI Studio에서 발급한 키를 사용합니다. OpenAI SDK를 클라이언트로 재사용하지만 `base_url`을 Google의 호환 API로 고정하여 텍스트 생성과 embedding을 모두 Google 서버에 요청합니다. 생성은 Chat Completions 호환 API를 사용합니다. [Google 호환 API 문서](https://ai.google.dev/gemini-api/docs/openai), [무료 티어 요금표](https://ai.google.dev/gemini-api/docs/pricing)를 참고하세요. 무료 사용 가능 여부와 할당량은 해당 프로젝트의 AI Studio에서 확인하세요. 기존 `OPENAI_API_KEY`, `OPENAI_MODEL` 대신 `GEMINI_API_KEY`, `GEMINI_MODEL`을 사용하세요.
 
 3. **단순 LLM 호출과 embedding 한 개 확인 (외부 API 사용)**
 
@@ -228,6 +228,8 @@ LLM 답변은 아직 게시판 검색을 거치지 않습니다. API 호출에�
 ```
 
 결과는 `.local/day2-index.json`에 문서·출처·embedding 모델·벡터와 함께 저장됩니다. 전체 게시글을 처리하려면 `--limit 1`을 생략합니다. 재실행하면 해당 snapshot을 교체하며, `--embed` 실행은 매번 embedding을 새로 생성합니다. 벡터 DB 저장·top-k 검색·출처가 있는 답변·변경 글 자동 재인덱싱은 Day 3 이후 과제입니다.
+
+Gemini 호환 API의 `index` 필드에 의존하지 않고 입력 문자열 한 개당 벡터 한 개를 생성합니다. 이는 Embedding 2에서 여러 입력이 하나의 벡터로 합쳐지는 것을 방지합니다. chunk 수만큼 API를 호출하므로 처음에는 `--limit 1`로 확인하세요. 대량 처리와 호출 한도에 맞춘 재시도는 이후 개선할 항목입니다.
 
 관련 코드:
 

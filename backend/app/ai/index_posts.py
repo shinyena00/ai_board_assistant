@@ -1,4 +1,4 @@
-"""Prepare document snapshots; optionally create embeddings. No DB writes."""
+"""DB를 변경하지 않고 문서와 선택적으로 embedding을 생성해 저장합니다."""
 
 import argparse
 from datetime import datetime, timezone
@@ -35,7 +35,7 @@ def load_posts(use_seed: bool = False) -> list[dict]:
 def main():
     parser = argparse.ArgumentParser(description="게시판 → 문서 → chunk → 선택적으로 embedding")
     parser.add_argument("--seed", action="store_true", help="DB 접속 없이 seed 예제로 실습. ID는 실습용입니다.")
-    parser.add_argument("--embed", action="store_true", help="유료 API로 각 chunk의 embedding을 생성해 저장")
+    parser.add_argument("--embed", action="store_true", help="Gemini API로 각 chunk의 embedding을 생성해 저장")
     parser.add_argument("--limit", type=int, help="처리할 게시글 수. 처음에는 1로 실행하세요.")
     parser.add_argument("--chunk-size", type=int, default=800)
     parser.add_argument("--overlap", type=int, default=150)
@@ -69,7 +69,7 @@ def main():
             chunk["embedding"] = vector
         model = settings.embedding_model
 
-    # Day 2 snapshots are not yet a production vector store or a RAG endpoint.
+    # Day 2 결과는 로컬 파일입니다. 벡터 DB와 RAG 검색 API는 이후에 연결합니다.
     output = Path(__file__).resolve().parents[3] / ".local" / (
         "day2-index.json" if args.embed else "day2-documents.json"
     )

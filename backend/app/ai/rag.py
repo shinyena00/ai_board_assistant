@@ -1,5 +1,5 @@
 def split_text(text: str, chunk_size: int = 800, overlap: int = 150) -> list[str]:
-    """Character-based chunks. Sizes are not token counts."""
+    """토큰 수가 아닌 문자 수를 기준으로 겹치는 구간을 포함해 분할합니다."""
     if chunk_size <= 0 or not 0 <= overlap < chunk_size:
         raise ValueError("chunk_size > 0, 0 <= overlap < chunk_size여야 합니다.")
     text = text.strip()
@@ -17,7 +17,7 @@ def split_text(text: str, chunk_size: int = 800, overlap: int = 150) -> list[str
 
 
 def build_documents(post: dict, chunk_size: int = 800, overlap: int = 150) -> list[dict]:
-    """Repeat title/tags for context; preserve post ID in every chunk."""
+    """각 조각에 제목·태그를 반복하고 출처를 위한 게시글 ID를 보존합니다."""
     header = f"제목: {post['title']}\n태그: {', '.join(post.get('tags', []))}"
     sections = [f"본문:\n{post['body']}"]
     for number, comment in enumerate(post.get("comments", []), start=1):

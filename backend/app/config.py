@@ -18,9 +18,9 @@ class Settings(BaseSettings):
     db_user: str = "postgres"
     db_password: str = ""
     cors_origins: list[str] = ["http://localhost:5173", "http://127.0.0.1:5173"]
-    openai_api_key: SecretStr = SecretStr("")
-    openai_model: str = ""
-    embedding_model: str = "text-embedding-3-small"
+    gemini_api_key: SecretStr = SecretStr("")
+    gemini_model: str = "gemini-3.5-flash-lite"
+    embedding_model: str = "gemini-embedding-2"
     ai_timeout_seconds: float = Field(default=30, gt=0, le=120)
 
     @property
