@@ -2,7 +2,7 @@ import os
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, inspect
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
 
@@ -17,7 +17,10 @@ def db():
     url = os.environ.get("TEST_DATABASE_URL", "sqlite://")
     options = {"poolclass": StaticPool, "connect_args": {"check_same_thread": False}} if url == "sqlite://" else {}
     test_engine = create_engine(url, **options)
-    # Do not touch existing tables: an accidental real DB URL fails safely.
+    # Check all tables before creating anything; never alter a partially populated DB.
+    if any(inspect(test_engine).has_table(name) for name in Base.metadata.tables):
+        test_engine.dispose()
+        raise RuntimeError("테이블이 없는 전용 테스트 DB만 사용할 수 있습니다.")
     Base.metadata.create_all(test_engine, checkfirst=False)
     try:
         with Session(test_engine, expire_on_commit=False) as session:

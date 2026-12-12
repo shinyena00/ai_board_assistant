@@ -30,11 +30,13 @@ CREATE DATABASE ai_board;
 
 ```powershell
 python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r backend/requirements-dev.txt
+.\.venv\Scripts\python.exe -m pip install -r backend/requirements.lock.txt
 Copy-Item backend/.env.example backend/.env
 ```
 
 이미 `.venv`와 `backend/.env`가 있다면 다시 만들거나 덮어쓰지 마세요. `backend/.env`를 열어 PostgreSQL 설치 시 지정한 사용자와 비밀번호를 입력합니다.
+
+`requirements.lock.txt`는 검증한 개발·테스트 의존성 버전을 고정합니다. 의존성을 업데이트할 때는 `requirements-dev.txt`로 설치한 뒤 lock 파일을 갱신하세요.
 
 ```dotenv
 DB_HOST=127.0.0.1
@@ -158,6 +160,14 @@ cd backend
 cd frontend
 npm run build
 ```
+
+구현 시 검증 결과:
+
+- API 테스트 6개 통과. 메모리 SQLite와 별도의 PostgreSQL 19 테스트 DB에서 확인했습니다.
+- seed 첫 실행 32개 추가, 재실행 0개 추가를 확인했습니다.
+- 프론트 production build 성공.
+- Chrome에서 목록·검색·페이지 이동·글 작성·댓글 저장·새로고침 유지·없는 글 처리와 모바일 390px 화면을 확인했습니다.
+- 검증은 전용 DB에서 수행했습니다. 실제 `ai_board`에는 `.env` 설정 후 seed 명령을 실행해야 합니다.
 
 수동 확인 순서:
 
