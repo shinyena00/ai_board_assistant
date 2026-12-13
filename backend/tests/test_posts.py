@@ -1,6 +1,6 @@
 from sqlalchemy import func, select
 
-from app.models import Comment, Post
+from app.models import Comment, ExperienceEvidence, Post
 from app.seed import SEED_POSTS, seed_posts
 
 
@@ -66,8 +66,9 @@ def test_seed_data_is_idempotent_and_searchable(db, client):
     assert seed_posts(db) == 0
     assert db.scalar(select(func.count(Post.id))) == len(SEED_POSTS)
     assert db.scalar(select(func.count(Comment.id))) == len(SEED_POSTS)
-    data = client.get("/api/posts", params={"q": "문맥 교환"}).json()
-    assert data["total"] >= 2
+    assert db.scalar(select(func.count(ExperienceEvidence.post_id))) == len(SEED_POSTS)
+    data = client.get("/api/posts", params={"q": "OAuth"}).json()
+    assert data["total"] >= 1
     assert all(item["comment_count"] == 1 for item in data["items"])
     assert any(len(body) > 1000 for _, _, body, _ in SEED_POSTS)
 

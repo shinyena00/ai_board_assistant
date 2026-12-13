@@ -1,7 +1,7 @@
-from sqlalchemy import func, or_, select
+from sqlalchemy import delete, func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
-from .models import Comment, Post
+from .models import Comment, Post, PostChunk
 from .schemas import BoardStats, CommentCreate, PostCreate, PostPage, PostSummary
 
 
@@ -21,6 +21,7 @@ def list_posts(db: Session, *, q: str, page: int, page_size: int) -> PostPage:
     )
     rows = db.execute(
         select(Post, func.coalesce(comment_counts.c.count, 0))
+        .options(selectinload(Post.evidence))
         .outerjoin(comment_counts, Post.id == comment_counts.c.post_id)
         .where(*filters)
         .order_by(Post.created_at.desc(), Post.id.desc())
@@ -31,7 +32,7 @@ def list_posts(db: Session, *, q: str, page: int, page_size: int) -> PostPage:
         items=[
             PostSummary(
                 id=post.id, title=post.title, body=post.body, author=post.author,
-                tags=post.tags, created_at=post.created_at, comment_count=count,
+                tags=post.tags, created_at=post.created_at, comment_count=count, evidence=post.evidence,
             )
             for post, count in rows
         ],
@@ -41,7 +42,7 @@ def list_posts(db: Session, *, q: str, page: int, page_size: int) -> PostPage:
 
 def get_post(db: Session, post_id: int) -> Post | None:
     return db.scalar(
-        select(Post).options(selectinload(Post.comments)).where(Post.id == post_id)
+        select(Post).options(selectinload(Post.comments), selectinload(Post.evidence)).where(Post.id == post_id)
     )
 
 
@@ -56,6 +57,8 @@ def create_post(db: Session, payload: PostCreate) -> Post:
 def create_comment(db: Session, post_id: int, payload: CommentCreate) -> Comment:
     comment = Comment(post_id=post_id, **payload.model_dump())
     db.add(comment)
+    # 댓글도 RAG 근거에 포함되므로 변경 후에는 과거 인덱스를 사용하지 않습니다.
+    db.execute(delete(PostChunk).where(PostChunk.post_id == post_id))
     db.commit()
     db.refresh(comment)
     return comment

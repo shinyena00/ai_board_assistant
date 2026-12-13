@@ -1,15 +1,18 @@
-# 정글 보드 · AI 게시판 도우미
+# 경험이음 · 개인 경험 기반 자소서 도우미
 
-정글 학습 Q&A를 나누는 게시판에 RAG, MCP, Agent를 연결하는 개인 프로젝트입니다.
+개인 프로젝트·경력·학습 경험을 기록하고, 기업정보와 지원 문항에 맞는 근거를 검색하는 게시판입니다.
 
-현재 **Day 1 게시판과 Day 2 AI 준비 스크립트**를 구현했습니다. 웹의 AI 기능은 아직 준비 중이며 남은 학습 과제는 [TODO.md](TODO.md)에 있습니다.
+기존 학습 Q&A는 백업 후 삭제하고 개인 경험·프로필 기록 38개로 교체했습니다. 경험별 출처·확인 사항, pgvector 검색 및 자소서 화면 코드를 추가했습니다. 실제 검색은 별도의 embedding 인덱싱이 필요합니다. MCP·Agent는 아직 학습 과제로 남아 있습니다.
+
+2026-12-13 실제 DB 전환 확인: 기존 게시글 32개·댓글 33개를 삭제하고 게시글·검토 메모·근거 메타데이터 각각 38개로 교체했습니다. 전환 직후 검색 chunk는 0개입니다. 복구용 백업은 `.local/backups/`에 보관합니다.
 
 ## 사용 기술
 
 - Backend: Python 3.12+, FastAPI, SQLAlchemy, psycopg, Pydantic
 - Frontend: React, React Router, Vite, CSS
 - Database: PostgreSQL (DB 이름 `ai_board`, 기본 포트 `5432`)
-- AI / Vector Store: 이후 학습 단계에서 결정
+- AI: Gemini API (Google AI Studio 키, OpenAI SDK 호환 클라이언트)
+- Vector Store: PostgreSQL pgvector (`post_chunks`), Day 2 문서 확인용 JSON 별도 지원
 - 검증: pytest API 테스트, Vite production build
 
 Node.js는 22.12 이상 또는 24 LTS를 권장합니다. 아래 명령은 Windows PowerShell에서 실행합니다.
@@ -59,8 +62,8 @@ cd backend
 
 - API 문서: <http://127.0.0.1:8000/docs>
 - DB 연결 확인: <http://127.0.0.1:8000/api/health>
-- seed는 **게시글 32개와 각 글의 댓글 1개**를 추가합니다. 다시 실행해도 seed를 중복 생성하지 않고 사용자가 쓴 글도 삭제하지 않습니다.
-- OS, 네트워크, 알고리즘, DB, React, RAG, MCP, Agent 주제와 함께 유사 질문, 댓글에 답이 있는 글, 긴 문서 분할용 글을 포함합니다.
+- seed는 **개인 경험·프로필 게시글 38개와 각 글의 검토 메모 1개**를 추가합니다. 재실행해도 중복 생성하지 않으며 기존 글을 삭제하지 않습니다.
+- 시선이음·내비게이터·정글장터·Mini DBMS·Pintos·우리집관리사 등 실제 자료에 기반한 경험과 학력·경력·자격 기록을 포함합니다. 개인 기여와 팀 자료, 확인이 필요한 성과를 구분합니다.
 - Day 1에서는 서버 시작/seed 시 없는 테이블을 만듭니다. 기존 테이블 구조를 변경하지는 않습니다. 이후 모델 변경 시 Alembic migration을 도입하세요.
 
 ### 4. 프론트엔드 실행
@@ -82,7 +85,7 @@ npm run dev
 | 게시판 | `/` | 제목·본문 검색, 최신순 목록, 작성자·태그·작성일·댓글 수, 페이지 이동 |
 | 게시글 상세 | `/posts/:id` | 본문·댓글 조회, 댓글 등록 |
 | 게시글 작성 | `/posts/new` | 제목·본문·작성자·쉼표로 구분한 태그 입력 및 저장 |
-| AI 도우미 | `/assistant` | 다음 단계 기능 안내 |
+| AI 도우미 | `/assistant` | 기업정보·직무·문항 입력, 경험 검색·자소서 초안·근거 표시 |
 
 AI 점검과 AI 요약 버튼은 비활성화 상태입니다. 현재 목록 검색은 키워드 검색이며 embedding/RAG가 아닙니다. 로그인과 회원가입은 구현 범위에 포함하지 않습니다.
 
@@ -98,6 +101,7 @@ AI 점검과 AI 요약 버튼은 비활성화 상태입니다. 현재 목록 검
 | GET | `/api/posts/{id}` | 본문·댓글 상세 조회 |
 | POST | `/api/posts` | 게시글 저장 |
 | POST | `/api/posts/{id}/comments` | 댓글 저장 |
+| POST | `/api/ai/chat` | 이전 대화를 포함한 일반 Gemini 대화 |
 
 목록 응답은 `{items, total, page, page_size}`입니다. `page_size`는 최대 50입니다. 검색은 제목과 본문을 대상으로 하며 `%`, `_`는 와일드카드가 아닌 문자로 검색합니다.
 
@@ -125,12 +129,14 @@ backend/
     schemas.py      # 요청 검증, 응답 모델
     services.py     # 게시판 로직; MCP에서도 재사용할 지점
     main.py         # FastAPI 경로, 오류 처리, CORS
-    seed.py         # 32개 seed와 댓글; 재실행 가능
+    seed.py         # 개인 경험·프로필 38개와 검토 메모; 재실행 가능
+    migrate_career.py # 백업·기존 데이터 교체·복구
     ai/             # 직접 구현할 RAG, MCP, Agent TODO
   tests/            # 게시판 API 검증
 frontend/
   src/
-    App.jsx         # 목록, 상세, 작성, 도우미 안내
+    App.jsx         # 목록, 상세, 작성, 도우미 화면 경로
+    Assistant.jsx   # 일반 AI 채팅 화면
     api.js          # API 요청과 오류 메시지
     styles.css      # PC·모바일 스타일
 TODO.md             # 학습 과제 4개와 완료 기준
@@ -180,6 +186,22 @@ npm run build
 ## 이후 학습과 발표 기록
 
 ### Day 2 실행 순서
+
+웹에서 대화하려면 백엔드와 프론트엔드를 실행하고 <http://127.0.0.1:5173/assistant>에 접속하세요. 백엔드의 `backend/.env`에 Gemini 키가 설정되어 있어야 합니다. 이전에 서버를 켜뒀다면 코드 반영 후 재시작하거나 `--reload`의 재시작 완료를 확인하세요.
+
+웹은 `지원 정보·질문 → POST /api/ai/chat → pgvector 경험 검색 → 근거 기반 답변/초안` 흐름입니다. 먼저 `python -m app.ai.vector_store`로 개인 경험 embedding을 생성해야 합니다. 현재 인덱스가 없으면 근거 부족을 안내합니다. 대화는 새로고침하거나 화면을 떠나면 초기화됩니다. 질문은 4,000자, 기업정보는 10,000자, 직무는 200자까지 입력할 수 있습니다. AI 점검과 AI 요약 버튼은 아직 다음 단계 기능입니다.
+
+요청 예시:
+
+```json
+{
+  "question": "동시성 문제를 해결한 경험을 찾아줘",
+  "purpose": "qa",
+  "history": []
+}
+```
+
+응답은 `{answer, model, mode: "rag", references, insufficient_evidence, follow_up_questions}`입니다. 자소서는 `purpose: "draft"`, `company_info`, `job_role`과 함께 문항을 전달합니다. 잘못된 형식은 422, AI 호출 실패는 503으로 안내합니다.
 
 아래 명령은 `backend`에서 실행합니다. 가상환경이 없다면 먼저 위의 설치 과정을 진행하세요.
 
@@ -237,6 +259,7 @@ Gemini 호환 API의 `index` 필드에 의존하지 않고 입력 문자열 한 
 - `app/ai/rag.py`: 문서 구성과 chunk 분할
 - `app/ai/index_posts.py`: 데이터 조회 → 문서 변환 → 선택적 embedding → 로컬 JSON 저장
 - `tests/test_day2.py`: 분할 누락·출처·응답 순서·오류 처리 테스트 (외부 API 호출 없음)
+- `tests/test_chat.py`: 채팅 API의 대화 기록 전달, 입력 검증, AI 실패 응답 테스트 (외부 API 호출 없음)
 
 ### 남은 학습 과제
 

@@ -1,6 +1,7 @@
 """backend 폴더에서 python -m app.ai.llm [--embed]로 Gemini 호출을 확인합니다."""
 
 import argparse
+import json
 
 from openai import APIConnectionError, APIStatusError, APITimeoutError, OpenAI
 
@@ -9,6 +10,10 @@ from ..config import settings
 
 class AIError(RuntimeError):
     """API 키와 원본 응답을 포함하지 않는 사용자 안내용 오류입니다."""
+
+    def __init__(self, message: str, status_code: int | None = None):
+        super().__init__(message)
+        self.status_code = status_code
 
 
 def create_client() -> OpenAI:
@@ -44,6 +49,13 @@ def api_error_message(error: Exception) -> str:
 def generate_text(question: str) -> str:
     if not question.strip():
         raise ValueError("질문을 입력하세요.")
+    return generate_chat([{"role": "user", "content": question}])
+
+
+def generate_chat(messages: list[dict[str, str]]) -> str:
+    """검증된 대화 기록을 Gemini에 전달해 앞선 맥락을 이어서 답변합니다."""
+    if not messages:
+        raise ValueError("대화 내용을 입력하세요.")
     if not settings.gemini_model.strip():
         raise AIError("backend/.env의 GEMINI_MODEL에 사용 가능한 모델 ID를 입력하세요.")
     try:
@@ -51,8 +63,8 @@ def generate_text(question: str) -> str:
             response = client.chat.completions.create(
                 model=settings.gemini_model,
                 messages=[
-                    {"role": "system", "content": "한국어로 간결하게 답하세요. 이 호출에는 게시판 검색 근거가 제공되지 않았습니다."},
-                    {"role": "user", "content": question},
+                    {"role": "system", "content": "한국어로 간결하게 답하세요. 이전 대화를 참고하세요. 게시판 검색 기능은 연결되지 않았습니다. 게시글을 조회했거나 출처를 확인했다고 주장하지 마세요."},
+                    *messages,
                 ],
                 max_tokens=2048,
             )
@@ -61,7 +73,34 @@ def generate_text(question: str) -> str:
                 raise AIError("텍스트 답변이 없습니다. 출력 토큰 한도와 응답 상태를 확인하세요.")
             return answer
     except (APIConnectionError, APIStatusError) as error:
-        raise AIError(api_error_message(error)) from None
+        raise AIError(api_error_message(error), getattr(error, "status_code", None)) from None
+
+
+def generate_structured(messages: list[dict[str, str]]) -> dict:
+    """RAG의 답변·출처·근거 부족 여부를 하나의 JSON 객체로 받습니다."""
+    if not settings.gemini_model.strip():
+        raise AIError("backend/.env의 GEMINI_MODEL을 확인하세요.")
+    try:
+        with create_client() as client:
+            response = client.chat.completions.create(
+                model=settings.gemini_model,
+                messages=messages,
+                response_format={"type": "json_object"},
+                temperature=0,
+                max_tokens=4096,
+            )
+        content = response.choices[0].message.content if response.choices else None
+        if not content:
+            raise AIError("AI가 구조화된 답변을 반환하지 않았습니다.")
+        try:
+            result = json.loads(content)
+        except (TypeError, json.JSONDecodeError):
+            raise AIError("AI 답변 형식이 올바르지 않습니다. 다시 시도해 주세요.") from None
+        if not isinstance(result, dict):
+            raise AIError("AI 답변 형식이 올바르지 않습니다.")
+        return result
+    except (APIConnectionError, APIStatusError) as error:
+        raise AIError(api_error_message(error), getattr(error, "status_code", None)) from None
 
 
 def embed_texts(texts: list[str]) -> list[list[float]]:
@@ -84,7 +123,7 @@ def embed_texts(texts: list[str]) -> list[list[float]]:
             raise AIError("embedding 벡터 차원이 일치하지 않습니다.")
         return vectors
     except (APIConnectionError, APIStatusError) as error:
-        raise AIError(api_error_message(error)) from None
+        raise AIError(api_error_message(error), getattr(error, "status_code", None)) from None
 
 
 def main():

@@ -20,6 +20,9 @@ test-results/
 .local/
 *.log
 
+# 개인 스펙·경험 원본은 로컬에서만 관리합니다.
+/backend/data/career_experiences.json
+
 # Editors / OS
 .idea/
 .vscode/

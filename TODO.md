@@ -1,15 +1,18 @@
 # 직접 채워볼 AI 학습 TODO
 
-Day 1 게시판은 AI 코드 없이 동작합니다. Day 2에는 문서 변환·분할, LLM·embedding 호출 스크립트를 구현했습니다. 실제 API 호출 확인과 남은 RAG·MCP·Agent 구현을 아래 순서로 진행하세요. AI 스크립트는 아직 게시판 API에 연결하지 않았습니다.
+Day 1 게시판에 Day 2의 문서 변환·분할, LLM·embedding 호출 스크립트와 웹 일반 채팅을 추가했습니다. `/assistant`에서 Gemini와 대화할 수 있으며 게시글 검색을 사용하는 RAG·MCP·Agent는 아래 순서로 연결하세요.
 
 - [x] **1. RAG 문서 변환과 분할 코드** — `backend/app/ai/rag.py`의 `build_documents`
   - 제목·태그·본문·댓글과 chunk별 `post_id`, `title`을 포함합니다.
   - 800자 단위, 150자 overlap으로 분할합니다. 제목·태그 헤더는 각 chunk에 별도로 추가합니다.
   - `python -m app.ai.index_posts --seed`로 출력 JSON을 확인하고, 분할 크기를 바꾸면서 차이를 비교해보세요.
-- [ ] **Day 2 실제 API 호출 확인** — `backend/app/ai/llm.py`
+- [x] **Day 2 실제 API 호출 확인** — `backend/app/ai/llm.py`
   - `.env`에 Google AI Studio 키를 `GEMINI_API_KEY`로, 생성 모델을 `GEMINI_MODEL`로 입력하세요.
   - `python -m app.ai.llm`으로 답변, `python -m app.ai.llm --embed`로 벡터 차원을 확인하세요.
   - 외부 API는 자동 테스트에서 호출하지 않습니다. mock 테스트 통과와 실제 호출 성공은 별개입니다.
+- [x] **웹 일반 채팅 연결** — `POST /api/ai/chat`, `frontend/src/Assistant.jsx`
+  - 이전 대화를 전달하여 후속 질문을 처리합니다. 화면을 떠나거나 새로고침하면 기록이 초기화됩니다.
+  - 현재 답변에는 게시글 검색 근거가 없습니다. 다음 과제에서 RAG 답변을 별도로 연결하세요.
 - [ ] **2. Embedding 검색과 근거 기반 답변** — `backend/app/ai/rag.py`의 `retrieve`
   - 문서·질문 embedding, top-k 검색, 관련성 판단을 구현하세요.
   - `POST /api/rag/ask`를 추가하고 프론트의 AI 도우미 화면에 답변·참고 글을 표시하세요.

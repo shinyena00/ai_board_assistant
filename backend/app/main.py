@@ -10,9 +10,11 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from . import models, services
+from .ai import llm, rag, vector_store
 from .config import settings
 from .database import Base, engine, get_db
 from .schemas import BoardStats, CommentCreate, CommentRead, PostCreate, PostDetail, PostPage
+from .schemas import ChatRequest, ChatResponse
 
 
 logger = logging.getLogger(__name__)
@@ -21,7 +23,7 @@ logger = logging.getLogger(__name__)
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     try:
-        
+        # 기존 DB의 pgvector 확장을 확인한 후 새 테이블만 생성합니다.
         Base.metadata.create_all(bind=engine)
     except SQLAlchemyError:
         
@@ -32,7 +34,7 @@ async def lifespan(app: FastAPI):
     engine.dispose()
 
 
-app = FastAPI(title="정글 보드 API", version="0.1.0", lifespan=lifespan)
+app = FastAPI(title="경험 기반 커리어 도우미 API", version="0.2.0", lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins,
@@ -56,6 +58,11 @@ async def database_error(request: Request, exc: SQLAlchemyError):
 def health(db: DB):
     db.execute(text("SELECT 1"))
     return {"status": "ok", "database": "connected"}
+
+
+@app.get("/api/rag/status", tags=["ai"])
+def rag_status(db: DB):
+    return vector_store.index_status(db)
 
 
 @app.get("/api/stats", response_model=BoardStats, tags=["posts"])
@@ -91,3 +98,13 @@ def comment_create(post_id: PostID, payload: CommentCreate, db: DB):
     if services.get_post(db, post_id) is None:
         raise HTTPException(status_code=404, detail="게시글을 찾을 수 없습니다.")
     return services.create_comment(db, post_id, payload)
+
+
+@app.post("/api/ai/chat", response_model=ChatResponse, tags=["ai"])
+@app.post("/api/rag/ask", response_model=ChatResponse, tags=["ai"])
+def chat(payload: ChatRequest, db: DB):
+    # 동기 SDK 호출은 동기 경로 함수에서 실행합니다.
+    try:
+        return rag.answer_request(db, payload)
+    except llm.AIError as error:
+        raise HTTPException(status_code=503, detail=str(error)) from None

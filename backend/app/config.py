@@ -21,6 +21,9 @@ class Settings(BaseSettings):
     gemini_api_key: SecretStr = SecretStr("")
     gemini_model: str = "gemini-3.5-flash-lite"
     embedding_model: str = "gemini-embedding-2"
+    embedding_dimensions: int = 3072
+    rag_min_similarity: float = Field(default=0.35, ge=0, le=1)
+    rag_top_k: int = Field(default=5, ge=1, le=10)
     ai_timeout_seconds: float = Field(default=30, gt=0, le=120)
 
     @property
