@@ -9,6 +9,7 @@
 - Database: MongoDB
 - LLM API: Gemini API (LangChain `init_chat_model`로 호출)
 - 벡터 검색: Chroma (로컬 `chroma_db/`), 임베딩은 Gemini `gemini-embedding-001`
+- MCP: 공식 `mcp` 파이썬 SDK의 FastMCP (stdio 서버)
 
 ## 구현 목표
 
@@ -50,7 +51,7 @@ MongoDB가 로컬에서 실행 중이어야 합니다 (`MONGO_URI` 기본값 `mo
 | 경로 | 화면 |
 | --- | --- |
 | `/` | 게시글 목록 (태그 필터, 10개씩 페이지) |
-| `/posts/<id>` | 게시글 상세 (마크다운 본문, 댓글) |
+| `/posts/<id>` | 게시글 상세 (마크다운 본문, 댓글, AI 요약) |
 | `/write` | 게시글 작성 |
 | `/assistant` | AI 도우미 (게시판 글 근거 질의응답) |
 
@@ -60,8 +61,25 @@ MongoDB가 로컬에서 실행 중이어야 합니다 (`MONGO_URI` 기본값 `mo
 python -m seed.seed              # seed 글 48개 다시 넣기 + 벡터 인덱스 재생성 (--no-index로 인덱싱 생략)
 python -m rag.reindex            # 벡터 인덱스 전체 다시 만들기
 python -m rag.reindex --pending  # 저장 때 인덱싱에 실패한 글만 다시
+python -m rag.reindex --posts    # 중복 탐지용 글 단위 벡터만 다시
 python -m eval.run_eval          # RAG 검색 평가 (--threshold 0.6 으로 비교)
+python -m board_mcp.server       # MCP 서버 (stdio, 보통은 MCP 클라이언트가 띄움)
+python -m board_mcp.demo_client  # MCP 도구 시연: 도구마다 정상 1번 + 오류 1번 (logs/mcp.jsonl에 호출 로그)
 ```
+
+## MCP 도구
+
+`board_mcp/server.py` (FastMCP, stdio). 응답은 `{ok: true, data}` 또는 `{ok: false, error: {code, message}}` (`INVALID_ARGUMENT` / `NOT_FOUND` / `UPSTREAM_ERROR` / `INTERNAL`). 자세한 명세는 [docs/mcp.md](docs/mcp.md).
+
+| 도구 | 하는 일 |
+| --- | --- |
+| `search_posts(query?, tags?, date_from?, date_to?, limit=10)` | 제목·본문 키워드 + 태그 + 작성 기간으로 글 찾기 (최대 20개). 의미 검색은 RAG |
+| `get_post(post_id)` | 글 하나 (본문, 댓글) |
+| `detect_duplicate(title, body)` | 작성 중인 글과 비슷한 글: 0.90 이상 "중복 가능성 높음", 0.78~0.90 "관련 글" |
+| `suggest_tags(title, body)` | 기존 태그 목록에서 추천, 새 태그는 최대 1개 |
+| `summarize_thread(post_id)` | 글과 댓글 요약 (글이 안 바뀌면 저장된 요약). 상세 페이지 "AI 요약" 버튼과 같은 로직 |
+
+다른 MCP 클라이언트에 등록할 때: command `venv/Scripts/python.exe`(macOS/Linux `venv/bin/python`), args `-m board_mcp.server`, 작업 폴더는 프로젝트 폴더.
 
 ## 문서
 
@@ -70,13 +88,15 @@ python -m eval.run_eval          # RAG 검색 평가 (--threshold 0.6 으로 비
 | 문서 | 내용 |
 | --- | --- |
 | [docs/board.md](docs/board.md) | 게시판: 화면, API, 데이터 구조, seed, 마크다운·페이지네이션 결정 |
-| [docs/rag.md](docs/rag.md) | RAG: API, 검색 파라미터, 청킹, 인덱스 동기화, 평가, 결정 R1~R10 |
+| [docs/rag.md](docs/rag.md) | RAG: API, 검색 파라미터, 청킹, 인덱스 동기화, 평가, 결정 R1~R11 |
+| [docs/mcp.md](docs/mcp.md) | MCP: 도구 5개 명세, 오류 코드, 호출 로그, 중복 탐지 임계값 실측, 결정 M1~M8 |
 
 ## 진행 상태
 
 - [x] 게시판 API와 화면, seed 데이터
 - [x] Gemini 연결, RAG (검색 평가 포함)
 - [ ] RAG 임계값 확정, 평가 질문 검토
-- [ ] AI 요약, "AI로 점검" (중복 탐지·추천 제목·추천 태그)
-- [ ] MCP tool
+- [x] MCP tool 5개 (FastMCP stdio 서버, 시연 스크립트)
+- [x] AI 요약 (상세 페이지)
+- [ ] "AI로 점검" 화면 연결 (중복 탐지·추천 태그는 MCP 도구로 구현됨, 추천 제목)
 - [ ] Agent

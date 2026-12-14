@@ -22,6 +22,7 @@ _client = MongoClient(os.getenv("MONGO_URI", "mongodb://localhost:27017"))
 db = _client[os.getenv("MONGO_DB", "ai_board")]
 posts = db["posts"]
 counters = db["counters"]
+summaries = db["summaries"]  # AI 요약 캐시 {_id: post_id, hash: 글·댓글 해시, data: 요약} (board_mcp.tools.summarize_thread)
 
 
 def now_iso():

@@ -11,7 +11,7 @@
 | 경로 | 화면 | 동작 |
 | --- | --- | --- |
 | `/` | 게시글 목록 | 번호, 제목(댓글 수), 작성자, 태그, 작성일. 최신순 10개씩 (→ B3). 아래에 `이전 1 2 3 4 5 다음` 버튼, 현재 페이지 강조. 주소에 페이지 유지(`/?page=3`). 태그를 누르면 그 태그 글만(`/?tag=C`), 태그 필터와 페이지 함께 동작(`/?tag=C&page=2`). 없는 페이지면 마지막 페이지로 이동 |
-| `/posts/<id>` | 게시글 상세 | 제목, 번호·작성자·작성일·원문 링크, 태그. 본문과 댓글은 마크다운으로 렌더링 (→ B1). 댓글 작성(작성자 선택, 내용 필수). "AI 요약" 버튼은 자리만 있음 (구현 예정) |
+| `/posts/<id>` | 게시글 상세 | 제목, 번호·작성자·작성일·원문 링크, 태그. 본문과 댓글은 마크다운으로 렌더링 (→ B1). 댓글 작성(작성자 선택, 내용 필수). "AI 요약" 버튼: 요약·핵심 내용·댓글 요약 표시, 글이 안 바뀌면 저장된 요약 (→ [mcp.md](mcp.md) M7) |
 | `/write` | 게시글 작성 | 제목, 작성자, 태그(쉼표 구분), 본문 입력 → 저장하면 상세 페이지로 이동. "AI로 점검" 버튼은 자리만 있음 (구현 예정) |
 
 ### API
@@ -22,6 +22,7 @@
 | GET | `/api/posts/<id>` | | `200 상세` / `404` |
 | POST | `/api/posts` | `{title, body, author?, tags?}` | `201 상세` |
 | POST | `/api/posts/<id>/comments` | `{body, author?}` | `201 {author, body, created_at}` / `404` |
+| POST | `/api/posts/<id>/summary` | | `200 요약` / `404` / `503`(Gemini 실패) — MCP `summarize_thread`와 같은 함수 ([mcp.md](mcp.md)) |
 
 - 목록 항목: `{id, title, author, tags, created_at, source_url, comment_count}` (본문 제외)
 - 상세: 목록 항목 + `body`, `comments`
@@ -54,6 +55,7 @@ MongoDB `posts` 컬렉션 문서 하나가 게시글 하나이며, 댓글은 글
 
 - `source_url`: seed 글의 원본 블로그 주소 (직접 쓴 글은 `null`)
 - `rag_pending`: 저장 때 RAG 인덱싱이 실패한 글에만 붙음
+- AI 요약 캐시는 `summaries` 컬렉션 `{_id: 글 번호, hash, data}` (→ [mcp.md](mcp.md) M7)
 
 ### Seed 데이터
 
@@ -94,3 +96,4 @@ MongoDB `posts` 컬렉션 문서 하나가 게시글 하나이며, 댓글은 글
 - 2026-12-14 목록 페이지네이션 추가, `GET /api/posts` 응답이 배열 → `{posts, total, page, size, pages}`로 바뀜 (B3)
 - 2026-12-14 seed 개수 49 → 48로 문서 수정 (B4)
 - 2026-12-14 글·댓글 저장 시 RAG 재인덱싱 연결
+- 2026-12-14 상세 페이지 "AI 요약" 버튼 연결, `POST /api/posts/<id>/summary` 추가

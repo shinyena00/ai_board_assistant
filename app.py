@@ -5,6 +5,7 @@ Flask는 JSON API만 제공하고, 화면(static/*.html)은 fetch로 API를 호�
 from flask import Flask, jsonify, request, send_from_directory
 
 import db
+from board_mcp import tools as mcp_tools
 from rag import answer as rag_answer
 from rag import store as rag_store
 
@@ -139,6 +140,18 @@ def api_rag_ask():
         if any(k in msg for k in ("UNAVAILABLE", "503", "504", "DEADLINE", "high demand", "imed out")):
             return error("Gemini 서버가 혼잡해서 답변을 못 받았어요. 잠시 뒤에 다시 시도하세요", 503)
         return error("답변 생성 중 오류가 발생했습니다", 502)
+
+
+TOOL_STATUS = {"INVALID_ARGUMENT": 400, "NOT_FOUND": 404, "UPSTREAM_ERROR": 503, "INTERNAL": 500}
+
+
+@app.post("/api/posts/<int:post_id>/summary")
+def api_post_summary(post_id):
+    """AI 요약 (MCP 도구 summarize_thread와 같은 함수). 글·댓글이 그대로면 저장된 요약을 돌려준다."""
+    res = mcp_tools.summarize_thread(post_id)
+    if not res["ok"]:
+        return error(res["error"]["message"], TOOL_STATUS.get(res["error"]["code"], 500))
+    return jsonify(res["data"])
 
 
 @app.post("/api/agent/run")

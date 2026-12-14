@@ -58,11 +58,27 @@ document.getElementById("cSubmit").onclick = async () => {
   } catch (e) { err.textContent = e.message; }
 };
 
-// AI 요약: Agent 단계에서 연결 (summarize_thread)
-document.getElementById("summaryBtn").onclick = () => {
+// AI 요약: POST /api/posts/<id>/summary (MCP 도구 summarize_thread와 같은 로직, 글이 안 바뀌면 캐시)
+document.getElementById("summaryBtn").onclick = async () => {
+  const btn = document.getElementById("summaryBtn");
   const box = document.getElementById("summary");
   box.hidden = false;
-  box.textContent = "AI 요약은 Agent 구현 후 연결됩니다.";
+  box.style.whiteSpace = "normal";
+  box.innerHTML = `<span class="meta">글과 댓글을 요약하는 중...</span>`;
+  btn.disabled = true;
+  try {
+    const s = await api(`/api/posts/${postId}/summary`, { method: "POST" });
+    box.innerHTML = `
+      <div><b>요약</b> <span class="meta">${s.cached ? "· 저장된 요약" : ""}</span></div>
+      <div>${esc(s.summary)}</div>
+      ${s.key_points.length ? `<div style="margin-top:10px"><b>핵심 내용</b></div>
+        <ul style="margin:4px 0;white-space:normal">${s.key_points.map(p => `<li>${esc(p)}</li>`).join("")}</ul>` : ""}
+      ${s.comments_summary ? `<div style="margin-top:10px"><b>댓글</b></div><div>${esc(s.comments_summary)}</div>` : ""}`;
+  } catch (e) {
+    box.innerHTML = `<span class="error">${esc(e.message)}</span>`;
+  } finally {
+    btn.disabled = false;
+  }
 };
 
 load();
