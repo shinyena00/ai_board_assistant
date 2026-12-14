@@ -41,9 +41,9 @@ MongoDB가 로컬에서 실행 중이어야 합니다 (`MONGO_URI` 기본값 `mo
 | `CHAT_MODEL` | LangChain 모델 문자열 (예: `google_genai:<모델 이름>`) |
 | `EMBED_MODEL` | 임베딩 모델 (기본 `models/gemini-embedding-001`) |
 | `EMBED_DIM` | 임베딩 차원 (기본 768) |
-| `RAG_SCORE_THRESHOLD` | 검색 점수(코사인 유사도) 하한, 이보다 낮은 chunk는 버림 (기본 0.55, 평가상 0.6 권장) |
-| `CHAT_TIMEOUT` | 답변 모델 시간 제한(초, 10 이상, 기본 60). 넘으면 예비 모델로 |
-| `CHAT_MODEL_FALLBACK` | 기본 모델이 혼잡·시간 초과일 때 쓸 예비 모델 (예: `google_genai:gemini-3.5-flash-lite`, 비우면 사용 안 함) |
+| `RAG_SCORE_THRESHOLD` | 검색 점수(코사인 유사도) 하한, 이보다 낮은 chunk는 버림 (기본 0.6) |
+| `CHAT_TIMEOUT` | 답변 모델 시간 제한(초, 10 이상, 기본 15). 넘으면 예비 모델로 |
+| `CHAT_MODEL_FALLBACK` | 기본 모델이 혼잡·시간 초과일 때 쓸 예비 모델 (기본 `google_genai:gemini-3.5-flash-lite`, 빈 값이면 사용 안 함) |
 
 ## 화면
 

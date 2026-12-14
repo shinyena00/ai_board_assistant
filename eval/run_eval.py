@@ -1,6 +1,6 @@
 """검색 평가: 질문마다 검색만 돌려서(답변 생성 없음) 정답 글을 찾아오는지 채점한다.
 
-python -m eval.run_eval                  기본 임계값(.env RAG_SCORE_THRESHOLD, 기본 0.55)
+python -m eval.run_eval                  기본 임계값(.env RAG_SCORE_THRESHOLD, 기본 0.6)
 python -m eval.run_eval --threshold 0.6  임계값을 바꿔서 비교
 
 채점 기준

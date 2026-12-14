@@ -24,7 +24,7 @@ CHROMA_DIR = os.getenv("CHROMA_DIR", str(Path(__file__).resolve().parent.parent 
 COLLECTION = "board_chunks"
 EMBED_MODEL = os.getenv("EMBED_MODEL", "models/gemini-embedding-001")
 EMBED_DIM = int(os.getenv("EMBED_DIM", "768"))
-SCORE_THRESHOLD = float(os.getenv("RAG_SCORE_THRESHOLD", "0.55"))
+SCORE_THRESHOLD = float(os.getenv("RAG_SCORE_THRESHOLD", "0.6"))
 BATCH_SIZE = 90  # 무료 구간 분당 100건 제한 아래로
 
 

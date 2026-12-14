@@ -23,18 +23,20 @@ SYSTEM_PROMPT = f"""너는 개발 공부 게시판의 AI 도우미다. 아래 [�
 - 핵심부터 간결하게 답하고, 필요하면 목록이나 코드 블록(마크다운)을 쓴다."""
 
 
-LLM_TIMEOUT = max(10.0, float(os.getenv("CHAT_TIMEOUT", "60")))  # 초, Gemini는 10초 미만 deadline을 거부함
+DEFAULT_FALLBACK = "google_genai:gemini-3.5-flash-lite"
+LLM_TIMEOUT = max(10.0, float(os.getenv("CHAT_TIMEOUT", "15")))  # 초, Gemini는 10초 미만 deadline을 거부함
 
 
 @lru_cache
 def _llm():
     """답변 모델. Gemini가 혼잡(503)할 때 SDK가 몇 분씩 재시도하지 않게 시간 제한과 재시도 횟수를 줄인다.
-    CHAT_MODEL_FALLBACK이 있으면 기본 모델이 실패할 때 그 모델로 한 번 더 시도한다."""
+    기본 모델이 실패(혼잡·시간 초과)하면 CHAT_MODEL_FALLBACK(기본 gemini-3.5-flash-lite)으로 한 번 더 시도한다.
+    CHAT_MODEL_FALLBACK을 빈 값으로 두면 예비 모델을 쓰지 않는다."""
     def make(name):
         return init_chat_model(name, temperature=0.2, timeout=LLM_TIMEOUT, max_retries=1)
 
     llm = make(os.environ["CHAT_MODEL"])
-    fallback = os.getenv("CHAT_MODEL_FALLBACK")
+    fallback = os.getenv("CHAT_MODEL_FALLBACK", DEFAULT_FALLBACK)
     return llm.with_fallbacks([make(fallback)]) if fallback else llm
 
 
