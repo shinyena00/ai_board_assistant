@@ -12,6 +12,8 @@ app.json.ensure_ascii = False
 MAX_TITLE = 200
 MAX_BODY = 50_000
 MAX_TAGS = 10
+PAGE_SIZE = 10
+MAX_PAGE_SIZE = 100
 
 
 def error(message, status=400):
@@ -63,7 +65,13 @@ def page_assistant():
 @app.get("/api/posts")
 def api_list_posts():
     tag = request.args.get("tag") or None
-    return jsonify(db.list_posts(tag=tag))
+    page = request.args.get("page", 1, type=int)
+    size = request.args.get("size", PAGE_SIZE, type=int)
+    if page < 1 or not 1 <= size <= MAX_PAGE_SIZE:
+        return error(f"page는 1 이상, size는 1~{MAX_PAGE_SIZE} 사이여야 합니다")
+    items, total = db.list_posts(tag=tag, page=page, size=size)
+    return jsonify({"posts": items, "total": total, "page": page, "size": size,
+                    "pages": max(1, -(-total // size))})
 
 
 @app.get("/api/posts/<int:post_id>")

@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <html lang="ko"><head><meta charset="utf-8"><title>게시글</title>
-<link rel="stylesheet" href="/static/style.css"><script src="/static/common.js"></script></head>
+<link rel="stylesheet" href="/static/style.css"><script src="/static/common.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/marked@15/marked.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/dompurify@3/dist/purify.min.js"></script></head>
 <body><main>
   <div class="card" id="post"><span class="meta">불러오는 중...</span></div>
   <div class="card">
@@ -18,11 +20,16 @@
 <script>
 const postId = Number(location.pathname.split("/").pop());
 
+// 마크다운 → HTML (DOMPurify로 위험한 태그 제거)
+function md(text) {
+  return DOMPurify.sanitize(marked.parse(String(text ?? ""), { breaks: true, gfm: true }));
+}
+
 function renderComments(list) {
   document.getElementById("ccount").textContent = `(${list.length})`;
   document.getElementById("comments").innerHTML = list.map(c => `
     <div class="comment"><div class="meta">${esc(c.author)} · ${fmtDate(c.created_at)}</div>
-    <div class="body">${esc(c.body)}</div></div>`).join("") || `<p class="meta">아직 댓글이 없습니다</p>`;
+    <div class="md">${md(c.body)}</div></div>`).join("") || `<p class="meta">아직 댓글이 없습니다</p>`;
 }
 
 async function load() {
@@ -34,7 +41,7 @@ async function load() {
       <div class="meta">${p.id}번 · ${esc(p.author)} · ${fmtDate(p.created_at)}
         ${p.source_url ? ` · <a href="${esc(p.source_url)}" target="_blank">원문</a>` : ""}</div>
       <div style="margin:8px 0 16px">${tagsHtml(p.tags)}</div>
-      <div class="body">${esc(p.body)}</div>`;
+      <div class="md">${md(p.body)}</div>`;
     renderComments(p.comments);
   } catch (e) {
     document.getElementById("post").innerHTML = `<p class="error">${esc(e.message)}</p>`;

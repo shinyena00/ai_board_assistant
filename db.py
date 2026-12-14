@@ -55,10 +55,14 @@ def to_api(doc, with_body=True):
     return out
 
 
-def list_posts(tag=None):
+def list_posts(tag=None, page=1, size=10):
+    """최신순 목록에서 page번째 페이지(size개)와 전체 개수를 돌려준다."""
     query = {"tags": tag} if tag else {}
-    cursor = posts.find(query, {"body": 0}).sort("created_at", DESCENDING)
-    return [to_api(d, with_body=False) for d in cursor]
+    total = posts.count_documents(query)
+    cursor = (posts.find(query, {"body": 0})
+              .sort([("created_at", DESCENDING), ("_id", DESCENDING)])
+              .skip((page - 1) * size).limit(size))
+    return [to_api(d, with_body=False) for d in cursor], total
 
 
 def get_post(post_id):

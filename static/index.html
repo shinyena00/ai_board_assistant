@@ -9,15 +9,35 @@
       <thead><tr><th>번호</th><th>제목</th><th>작성자</th><th>태그</th><th>작성일</th></tr></thead>
       <tbody id="rows"><tr><td colspan="5" class="meta">불러오는 중...</td></tr></tbody>
     </table>
+    <nav class="pager" id="pager"></nav>
   </div>
 </main>
 <script>
 (async () => {
-  const tag = new URLSearchParams(location.search).get("tag");
+  const params = new URLSearchParams(location.search);
+  const tag = params.get("tag");
+  const page = Math.max(1, parseInt(params.get("page")) || 1);
   if (tag) document.getElementById("filter").innerHTML = `태그 <b>${esc(tag)}</b> 글만 보는 중 · <a href="/">전체 보기</a>`;
+
+  // 페이지 n으로 가는 주소 (태그 필터 유지)
+  const pageUrl = n => "/?" + new URLSearchParams({ ...(tag ? { tag } : {}), page: n });
+
+  function renderPager(cur, pages) {
+    if (pages <= 1) return "";
+    const link = (n, label, cls = "") => `<a class="${cls}" href="${pageUrl(n)}">${label}</a>`;
+    const from = Math.max(1, Math.min(cur - 2, pages - 4)), to = Math.min(pages, from + 4);
+    let html = cur > 1 ? link(cur - 1, "이전") : `<span class="disabled">이전</span>`;
+    for (let n = from; n <= to; n++) html += n === cur ? `<span class="current">${n}</span>` : link(n, n);
+    html += cur < pages ? link(cur + 1, "다음") : `<span class="disabled">다음</span>`;
+    return html;
+  }
+
   try {
-    const posts = await api("/api/posts" + (tag ? `?tag=${encodeURIComponent(tag)}` : ""));
-    document.getElementById("rows").innerHTML = posts.map(p => `
+    const qs = new URLSearchParams({ ...(tag ? { tag } : {}), page });
+    const data = await api("/api/posts?" + qs);
+    if (data.page > data.pages) { location.replace(pageUrl(data.pages)); return; }
+    document.getElementById("pager").innerHTML = renderPager(data.page, data.pages);
+    document.getElementById("rows").innerHTML = data.posts.map(p => `
       <tr>
         <td class="meta">${p.id}</td>
         <td><a href="/posts/${p.id}">${esc(p.title)}</a>${p.comment_count ? ` <span class="meta">[${p.comment_count}]</span>` : ""}</td>
