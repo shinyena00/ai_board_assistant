@@ -1,0 +1,14 @@
+[
+  {"q": "스택 카나리는 어떤 공격을 막으려고 넣는 거야?", "answer_posts": [36], "note": "[C] Stack Buffer Overflow와 Canary"},
+  {"q": "피보나치를 재귀로 짜면 왜 느리고 어떻게 빠르게 만들어?", "answer_posts": [5, 25], "note": "재귀 피보나치 / 메모이제이션"},
+  {"q": "free 한 뒤에 다시 malloc 하면 같은 주소가 나오는 이유", "answer_posts": [35], "note": "[C] malloc은 왜 같은 청크를 재사용했을까?"},
+  {"q": "realloc 쓸 때 힙 오버플로우가 생기는 경우", "answer_posts": [37], "note": "[C] heap buffer overflow와 realloc"},
+  {"q": "calloc이랑 malloc 차이, 초기화 안 된 메모리 읽기", "answer_posts": [38], "note": "[C] uninitialized read와 calloc"},
+  {"q": "Pintos에서 busy waiting 없이 스레드 재우는 방법", "answer_posts": [40], "note": "Pintos: Alarm Clock 부터 CondVar까지"},
+  {"q": "GPT에서 미래 토큰을 못 보게 가리는 마스크", "answer_posts": [45, 44], "note": "Causal Multi-Head Attention"},
+  {"q": "바이트 단위 BPE 토크나이저 만드는 법", "answer_posts": [42], "note": "Mini GPT Day 2"},
+  {"q": "선행 관계가 있는 작업들의 순서를 정하는 그래프 알고리즘", "answer_posts": [27], "note": "위상 정렬"},
+  {"q": "파이썬에서 함수에 리스트를 넘기면 원본이 바뀌는 이유", "answer_posts": [30], "note": "[Python] Call by Object Reference"},
+  {"q": "React에서 전역 상태 관리는 어떻게 해?", "answer_posts": [], "note": "게시판에 없는 주제 → 아무 글도 나오지 않아야 정답"},
+  {"q": "도커 컨테이너 네트워크 설정 방법", "answer_posts": [], "note": "게시판에 없는 주제 → 아무 글도 나오지 않아야 정답"}
+]

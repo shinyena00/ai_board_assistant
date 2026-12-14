@@ -81,7 +81,7 @@ def create_post(title, body, author, tags, created_at=None, source_url=None, com
         "source_url": source_url,
     }
     posts.insert_one(doc)
-    # TODO(RAG): 글이 저장되면 여기서 chunk 분할 + 임베딩 후 벡터 스토어에 upsert
+    # RAG 인덱싱은 API 쪽(app.py)에서 rag.store.index_post_safe로 한다 (seed는 끝에 전체 재색인)
     return to_api(doc)
 
 
@@ -90,5 +90,5 @@ def add_comment(post_id, author, body):
     result = posts.update_one({"_id": post_id}, {"$push": {"comments": comment}})
     if result.matched_count == 0:
         return None
-    # TODO(RAG): 댓글도 RAG 문서에 포함되므로 이 글의 chunk를 다시 인덱싱
+    # 댓글도 RAG 문서에 포함되므로 app.py에서 이 글을 다시 인덱싱한다
     return comment

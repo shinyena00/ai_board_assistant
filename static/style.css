@@ -35,6 +35,12 @@ td a:hover { color: #2563eb; }
 .md th { background: #f6f8fa; color: #1f2328; }
 .md img { max-width: 100%; }
 .md hr { border: 0; border-top: 1px solid #e3e5e8; margin: 1.2em 0; }
+.md a.cite { text-decoration: none; font-size: 12px; vertical-align: super; }
+.source { border-top: 1px solid #eef0f2; padding: 10px 0; }
+.source:first-child { border-top: 0; }
+.source a { color: #1f2328; text-decoration: none; }
+.source a:hover { color: #2563eb; }
+.source .snippet { margin-top: 4px; font-size: 13px; color: #4b5563; }
 .comment .md { font-size: 14px; }
 .comment .md p { margin: .3em 0; }
 label { display: block; font-size: 13px; color: #4b5563; margin: 12px 0 4px; }

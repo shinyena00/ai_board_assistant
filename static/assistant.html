@@ -1,30 +1,58 @@
 <!DOCTYPE html>
 <html lang="ko"><head><meta charset="utf-8"><title>AI 도우미</title>
-<link rel="stylesheet" href="/static/style.css"><script src="/static/common.js"></script></head>
+<link rel="stylesheet" href="/static/style.css"><script src="/static/common.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/marked@15/marked.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/dompurify@3/dist/purify.min.js"></script></head>
 <body><main>
   <div class="card">
     <h1>AI 도우미</h1>
-    <p class="meta">게시판 글을 근거로 답합니다. 참고한 게시글이 함께 표시됩니다.</p>
-    <textarea id="q" style="min-height:80px" placeholder="예: 문맥 교환 비용이 큰 이유를 설명한 글 있어?"></textarea>
+    <p class="meta">게시판 글을 근거로 답합니다. 답변이 인용한 게시글이 함께 표시됩니다.</p>
+    <textarea id="q" style="min-height:80px" placeholder="예: 스택 카나리는 어떤 공격을 막아?"></textarea>
     <div class="row"><button id="ask">질문하기</button><span id="err" class="error"></span></div>
   </div>
-  <div class="card"><h1 style="font-size:17px">답변</h1><div id="answer" class="body meta">아직 질문이 없습니다</div></div>
-  <div class="card"><h1 style="font-size:17px">참고 게시글</h1><ul id="sources" class="meta"></ul></div>
+  <div class="card"><h1 style="font-size:17px">답변</h1><div id="answer" class="md meta">아직 질문이 없습니다</div></div>
+  <div class="card"><h1 style="font-size:17px">참고한 글</h1><div id="sources" class="meta">-</div></div>
 </main>
 <script>
-document.getElementById("ask").onclick = async () => {
+// 답변 속 [36] 인용을 게시글 링크로 바꾼다
+function renderAnswer(text) {
+  const html = DOMPurify.sanitize(marked.parse(text, { breaks: true, gfm: true }));
+  return html.replace(/\[(\d+)\](?!\()/g, (_, n) => `<a class="cite" href="/posts/${n}">[${n}]</a>`);
+}
+
+function renderSources(list) {
+  if (!list.length) return "참고한 글이 없습니다";
+  return list.map(s => `
+    <div class="source">
+      <a href="${esc(s.url)}"><b>${s.post_id}번 ${esc(s.title)}</b></a>
+      ${s.heading ? `<span class="meta"> · ${esc(s.heading)}</span>` : ""}
+      <span class="meta" title="유사도 점수"> · ${s.score}</span>
+      <div class="snippet">${esc(s.snippet)}</div>
+    </div>`).join("");
+}
+
+async function ask() {
+  const q = document.getElementById("q").value.trim();
   const err = document.getElementById("err"); err.textContent = "";
-  document.getElementById("answer").textContent = "생각 중...";
-  document.getElementById("sources").innerHTML = "";
+  if (!q) { err.textContent = "질문을 입력하세요"; return; }
+  const btn = document.getElementById("ask"); btn.disabled = true;
+  const answer = document.getElementById("answer");
+  answer.classList.add("meta"); answer.textContent = "게시글을 찾고 답변을 만드는 중...";
+  document.getElementById("sources").textContent = "-";
   try {
-    const r = await api("/api/rag/ask", { method: "POST", body: JSON.stringify({ question: document.getElementById("q").value }) });
-    document.getElementById("answer").textContent = r.answer;
-    document.getElementById("sources").innerHTML = (r.sources || [])
-      .map(s => `<li><a href="/posts/${s.id}">${s.id}번 ${esc(s.title)}</a></li>`).join("");
+    const r = await api("/api/rag/ask", { method: "POST", body: JSON.stringify({ question: q }) });
+    answer.classList.remove("meta");
+    answer.innerHTML = renderAnswer(r.answer);
+    document.getElementById("sources").innerHTML = renderSources(r.sources || []);
   } catch (e) {
-    document.getElementById("answer").textContent = "";
+    answer.textContent = "";
     err.textContent = e.message;
-  }
-};
+  } finally { btn.disabled = false; }
+}
+
+document.getElementById("ask").onclick = ask;
+document.getElementById("q").addEventListener("keydown", e => {
+  if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) ask();
+});
 </script>
 </body></html>

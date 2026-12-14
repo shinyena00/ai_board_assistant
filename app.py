@@ -5,6 +5,8 @@ Flask는 JSON API만 제공하고, 화면(static/*.html)은 fetch로 API를 호�
 from flask import Flask, jsonify, request, send_from_directory
 
 import db
+from rag import answer as rag_answer
+from rag import store as rag_store
 
 app = Flask(__name__, static_folder="static", static_url_path="/static")
 app.json.ensure_ascii = False
@@ -14,6 +16,7 @@ MAX_BODY = 50_000
 MAX_TAGS = 10
 PAGE_SIZE = 10
 MAX_PAGE_SIZE = 100
+MAX_QUESTION = 500
 
 
 def error(message, status=400):
@@ -99,6 +102,7 @@ def api_create_post():
     except ValueError as e:
         return error(str(e))
     post = db.create_post(title, body, author, tags)
+    rag_store.index_post_safe(post["id"])  # 실패해도 글 저장은 성공 (rag_pending 표시)
     return jsonify(post), 201
 
 
@@ -112,13 +116,26 @@ def api_add_comment(post_id):
     comment = db.add_comment(post_id, author, body)
     if comment is None:
         return error(f"{post_id}번 게시글이 없습니다", 404)
+    rag_store.index_post_safe(post_id)  # 댓글 chunk 갱신
     return jsonify(comment), 201
 
 
-# ---------- AI API (다음 단계에서 구현) ----------
+# ---------- AI API ----------
 @app.post("/api/rag/ask")
 def api_rag_ask():
-    return error("RAG는 아직 구현 전입니다", 501)
+    data = request.get_json(silent=True) or {}
+    question = (data.get("question") or "").strip()
+    if not question:
+        return error("질문을 입력하세요")
+    if len(question) > MAX_QUESTION:
+        return error(f"질문은 {MAX_QUESTION}자 이하로 입력하세요")
+    try:
+        return jsonify(rag_answer.ask(question))
+    except Exception as e:
+        app.logger.exception("RAG 실패")
+        if "RESOURCE_EXHAUSTED" in str(e):
+            return error("Gemini 무료 사용량 한도에 걸렸어요. 1분쯤 뒤에 다시 시도하세요", 429)
+        return error("답변 생성 중 오류가 발생했습니다", 502)
 
 
 @app.post("/api/agent/run")

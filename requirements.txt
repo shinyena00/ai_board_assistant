@@ -4,3 +4,4 @@ python-dotenv>=1.0
 langchain>=1.0
 langchain-google-genai>=2.0
 numpy>=1.26
+chromadb>=1.0
