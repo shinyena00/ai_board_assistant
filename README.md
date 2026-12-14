@@ -86,6 +86,8 @@ MongoDB `posts` 컬렉션 문서 하나가 게시글 하나이며, 댓글은 글
 
 ## RAG 구조
 
+결정 이유와 고려한 다른 방식은 [docs/decisions.md](docs/decisions.md)에 정리했습니다.
+
 ```
 질문 → Gemini 임베딩 → Chroma에서 chunk 10개 검색 → 점수 0.55 미만 버림
      → 같은 글 chunk 묶어서 상위 글 5개 → Gemini가 그 글만 근거로 답변 ([36]처럼 인용)
