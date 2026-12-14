@@ -133,8 +133,11 @@ def api_rag_ask():
         return jsonify(rag_answer.ask(question))
     except Exception as e:
         app.logger.exception("RAG 실패")
-        if "RESOURCE_EXHAUSTED" in str(e):
+        msg = str(e)
+        if "RESOURCE_EXHAUSTED" in msg:
             return error("Gemini 무료 사용량 한도에 걸렸어요. 1분쯤 뒤에 다시 시도하세요", 429)
+        if any(k in msg for k in ("UNAVAILABLE", "503", "504", "DEADLINE", "high demand", "imed out")):
+            return error("Gemini 서버가 혼잡해서 답변을 못 받았어요. 잠시 뒤에 다시 시도하세요", 503)
         return error("답변 생성 중 오류가 발생했습니다", 502)
 
 

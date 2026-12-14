@@ -135,6 +135,11 @@ def search(question, n_chunks=10, max_posts=5, threshold=SCORE_THRESHOLD):
         score = 1 - dist
         if score < threshold:
             continue
+        if meta is None:
+            # 다른 프로세스(rag.reindex, 정리 스크립트 등)에서 지운 chunk가 이 프로세스의 벡터 인덱스에만
+            # 남아 있는 경우. Chroma는 여러 프로세스 동시 사용을 지원하지 않아 서버 재시작이 필요하다.
+            log.warning("메타데이터 없는 chunk가 검색됨 - 다른 프로세스에서 인덱스를 바꿨다면 서버를 재시작하세요")
+            continue
         pid = meta["post_id"]
         hit = posts.setdefault(pid, {"post_id": pid, "title": meta["title"], "score": score,
                                      "heading": meta["heading"], "source_url": meta["source_url"],
