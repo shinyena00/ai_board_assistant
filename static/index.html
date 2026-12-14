@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><title>게시글 목록</title>
+<link rel="stylesheet" href="/static/style.css"><script src="/static/common.js"></script></head>
+<body><main>
+  <div class="card">
+    <h1>게시글 목록</h1>
+    <div class="filter meta" id="filter"></div>
+    <table>
+      <thead><tr><th>번호</th><th>제목</th><th>작성자</th><th>태그</th><th>작성일</th></tr></thead>
+      <tbody id="rows"><tr><td colspan="5" class="meta">불러오는 중...</td></tr></tbody>
+    </table>
+  </div>
+</main>
+<script>
+(async () => {
+  const tag = new URLSearchParams(location.search).get("tag");
+  if (tag) document.getElementById("filter").innerHTML = `태그 <b>${esc(tag)}</b> 글만 보는 중 · <a href="/">전체 보기</a>`;
+  try {
+    const posts = await api("/api/posts" + (tag ? `?tag=${encodeURIComponent(tag)}` : ""));
+    document.getElementById("rows").innerHTML = posts.map(p => `
+      <tr>
+        <td class="meta">${p.id}</td>
+        <td><a href="/posts/${p.id}">${esc(p.title)}</a>${p.comment_count ? ` <span class="meta">[${p.comment_count}]</span>` : ""}</td>
+        <td>${esc(p.author)}</td>
+        <td>${tagsHtml(p.tags)}</td>
+        <td class="meta">${fmtDate(p.created_at)}</td>
+      </tr>`).join("") || `<tr><td colspan="5" class="meta">게시글이 없습니다</td></tr>`;
+  } catch (e) {
+    document.getElementById("rows").innerHTML = `<tr><td colspan="5" class="error">${esc(e.message)}</td></tr>`;
+  }
+})();
+</script>
+</body></html>

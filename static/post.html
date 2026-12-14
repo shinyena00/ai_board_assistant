@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><title>게시글</title>
+<link rel="stylesheet" href="/static/style.css"><script src="/static/common.js"></script></head>
+<body><main>
+  <div class="card" id="post"><span class="meta">불러오는 중...</span></div>
+  <div class="card">
+    <button id="summaryBtn" class="secondary">AI 요약</button>
+    <div id="summary" class="ai-box" hidden></div>
+  </div>
+  <div class="card">
+    <h1 style="font-size:17px">댓글 <span id="ccount" class="meta"></span></h1>
+    <div id="comments"></div>
+    <label>작성자</label><input id="cAuthor" placeholder="이름 (선택)">
+    <label>댓글</label><textarea id="cBody" style="min-height:70px"></textarea>
+    <div class="row"><button id="cSubmit">댓글 등록</button><span id="cErr" class="error"></span></div>
+  </div>
+</main>
+<script>
+const postId = Number(location.pathname.split("/").pop());
+
+function renderComments(list) {
+  document.getElementById("ccount").textContent = `(${list.length})`;
+  document.getElementById("comments").innerHTML = list.map(c => `
+    <div class="comment"><div class="meta">${esc(c.author)} · ${fmtDate(c.created_at)}</div>
+    <div class="body">${esc(c.body)}</div></div>`).join("") || `<p class="meta">아직 댓글이 없습니다</p>`;
+}
+
+async function load() {
+  try {
+    const p = await api(`/api/posts/${postId}`);
+    document.title = p.title;
+    document.getElementById("post").innerHTML = `
+      <h1>${esc(p.title)}</h1>
+      <div class="meta">${p.id}번 · ${esc(p.author)} · ${fmtDate(p.created_at)}
+        ${p.source_url ? ` · <a href="${esc(p.source_url)}" target="_blank">원문</a>` : ""}</div>
+      <div style="margin:8px 0 16px">${tagsHtml(p.tags)}</div>
+      <div class="body">${esc(p.body)}</div>`;
+    renderComments(p.comments);
+  } catch (e) {
+    document.getElementById("post").innerHTML = `<p class="error">${esc(e.message)}</p>`;
+  }
+}
+
+document.getElementById("cSubmit").onclick = async () => {
+  const err = document.getElementById("cErr"); err.textContent = "";
+  try {
+    await api(`/api/posts/${postId}/comments`, { method: "POST", body: JSON.stringify({
+      author: document.getElementById("cAuthor").value, body: document.getElementById("cBody").value }) });
+    document.getElementById("cBody").value = "";
+    load();
+  } catch (e) { err.textContent = e.message; }
+};
+
+// AI 요약: Agent 단계에서 연결 (summarize_thread)
+document.getElementById("summaryBtn").onclick = () => {
+  const box = document.getElementById("summary");
+  box.hidden = false;
+  box.textContent = "AI 요약은 Agent 구현 후 연결됩니다.";
+};
+
+load();
+</script>
+</body></html>

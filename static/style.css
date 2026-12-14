@@ -1,0 +1,29 @@
+* { box-sizing: border-box; }
+body { margin: 0; font-family: -apple-system, "Segoe UI", "Malgun Gothic", sans-serif; background: #f6f7f9; color: #1f2328; }
+header { background: #fff; border-bottom: 1px solid #e3e5e8; }
+nav { max-width: 920px; margin: 0 auto; padding: 14px 20px; display: flex; gap: 18px; align-items: center; }
+nav .brand { font-weight: 700; margin-right: auto; color: #1f2328; text-decoration: none; }
+nav a { color: #4b5563; text-decoration: none; }
+nav a:hover { color: #2563eb; }
+main { max-width: 920px; margin: 24px auto; padding: 0 20px; }
+.card { background: #fff; border: 1px solid #e3e5e8; border-radius: 10px; padding: 20px; margin-bottom: 16px; }
+h1 { font-size: 22px; margin: 0 0 12px; }
+.meta { color: #6b7280; font-size: 13px; }
+.tag { display: inline-block; background: #eef2ff; color: #3730a3; border-radius: 999px; padding: 2px 10px; font-size: 12px; margin: 2px 4px 2px 0; cursor: pointer; }
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid #eef0f2; font-size: 14px; vertical-align: top; }
+th { color: #6b7280; font-weight: 600; }
+td a { color: #1f2328; text-decoration: none; font-weight: 500; }
+td a:hover { color: #2563eb; }
+.body { white-space: pre-wrap; line-height: 1.65; font-size: 15px; overflow-wrap: anywhere; }
+.comment { border-top: 1px solid #eef0f2; padding: 10px 0; }
+label { display: block; font-size: 13px; color: #4b5563; margin: 12px 0 4px; }
+input, textarea { width: 100%; padding: 10px; border: 1px solid #d0d4d9; border-radius: 8px; font: inherit; }
+textarea { min-height: 120px; resize: vertical; }
+button { background: #2563eb; color: #fff; border: 0; border-radius: 8px; padding: 9px 16px; font: inherit; cursor: pointer; }
+button.secondary { background: #fff; color: #2563eb; border: 1px solid #2563eb; }
+button:disabled { opacity: .5; cursor: default; }
+.row { display: flex; gap: 8px; margin-top: 14px; }
+.ai-box { background: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 8px; padding: 14px; margin-top: 14px; white-space: pre-wrap; }
+.error { color: #b91c1c; }
+.filter { margin-bottom: 10px; }

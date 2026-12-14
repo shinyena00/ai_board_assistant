@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><title>AI 도우미</title>
+<link rel="stylesheet" href="/static/style.css"><script src="/static/common.js"></script></head>
+<body><main>
+  <div class="card">
+    <h1>AI 도우미</h1>
+    <p class="meta">게시판 글을 근거로 답합니다. 참고한 게시글이 함께 표시됩니다.</p>
+    <textarea id="q" style="min-height:80px" placeholder="예: 문맥 교환 비용이 큰 이유를 설명한 글 있어?"></textarea>
+    <div class="row"><button id="ask">질문하기</button><span id="err" class="error"></span></div>
+  </div>
+  <div class="card"><h1 style="font-size:17px">답변</h1><div id="answer" class="body meta">아직 질문이 없습니다</div></div>
+  <div class="card"><h1 style="font-size:17px">참고 게시글</h1><ul id="sources" class="meta"></ul></div>
+</main>
+<script>
+document.getElementById("ask").onclick = async () => {
+  const err = document.getElementById("err"); err.textContent = "";
+  document.getElementById("answer").textContent = "생각 중...";
+  document.getElementById("sources").innerHTML = "";
+  try {
+    const r = await api("/api/rag/ask", { method: "POST", body: JSON.stringify({ question: document.getElementById("q").value }) });
+    document.getElementById("answer").textContent = r.answer;
+    document.getElementById("sources").innerHTML = (r.sources || [])
+      .map(s => `<li><a href="/posts/${s.id}">${s.id}번 ${esc(s.title)}</a></li>`).join("");
+  } catch (e) {
+    document.getElementById("answer").textContent = "";
+    err.textContent = e.message;
+  }
+};
+</script>
+</body></html>
