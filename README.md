@@ -54,7 +54,7 @@ MongoDB가 로컬에서 실행 중이어야 합니다 (`MONGO_URI` 기본값 `mo
 | `/` | 게시글 목록 (태그 필터, 10개씩 페이지) |
 | `/posts/<id>` | 게시글 상세 (마크다운 본문, 댓글, AI 요약) |
 | `/write` | 게시글 작성 ("AI로 점검": 중복 가능성, 추천 제목·태그) |
-| `/assistant` | AI 도우미 (Agent가 도구를 골라 답변, 사용한 도구와 실행 과정 표시) |
+| 모든 화면 하단 | AI 도우미 입력창 (Agent가 도구를 골라 답변, 사용한 도구와 실행 과정 표시) |
 
 ## 자주 쓰는 명령
 
@@ -93,7 +93,7 @@ python -m agent.demo             # Agent 시연: 유형별 질문, 글쓰기 점
 | [docs/board.md](docs/board.md) | 게시판: 화면, API, 데이터 구조, seed, 마크다운·페이지네이션 결정 |
 | [docs/rag.md](docs/rag.md) | RAG: API, 검색 파라미터, 청킹, 인덱스 동기화, 평가, 결정 R1~R11 |
 | [docs/mcp.md](docs/mcp.md) | MCP: 도구 6개 명세, 오류 코드, 호출 로그, 중복 탐지 임계값 실측, 결정 M1~M9 |
-| [docs/agent.md](docs/agent.md) | Agent: API, 요청 유형, 안전장치, 글쓰기 점검, 실행 로그, 시연 결과, 결정 A1~A8 |
+| [docs/agent.md](docs/agent.md) | Agent: API, 요청 유형, 안전장치, 글쓰기 점검, 실행 로그, 시연 결과, 결정 A1~A9 |
 
 ## 진행 상태
 
@@ -102,5 +102,5 @@ python -m agent.demo             # Agent 시연: 유형별 질문, 글쓰기 점
 - [ ] RAG 임계값 확정, 평가 질문 검토
 - [x] MCP tool 6개 (FastMCP stdio 서버, 시연 스크립트)
 - [x] AI 요약 (상세 페이지)
-- [x] Agent (도구 선택 루프, AI 도우미 화면)
+- [x] Agent (도구 선택 루프, 하단 AI 도우미 입력창)
 - [x] "AI로 점검" (중복 탐지·추천 제목·추천 태그)

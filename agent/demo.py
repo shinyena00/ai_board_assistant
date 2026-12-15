@@ -1,7 +1,7 @@
 """Agent 시연/테스트: 유형별 질문, 글쓰기 점검, 반복 방지, 실패 처리를 실제로 실행한다.
 
 실행: python -m agent.demo                 (전체, Gemini를 여러 번 부른다)
-      python -m agent.demo qa check        (고른 것만: qa duplicate writing summary other check repeat failure)
+      python -m agent.demo qa check        (고른 것만: qa date duplicate writing summary other check repeat failure)
 """
 import sys
 
@@ -12,6 +12,7 @@ from agent import check_draft, loop
 
 ASK = {
     "qa": "스택 카나리는 어떤 공격을 막아?",
+    "date": "9월에 쓴 malloc 태그 글 찾아줘",
     "duplicate": "메모이제이션으로 피보나치 수열을 빠르게 구하는 방법을 글로 쓰려는데 이미 비슷한 글이 있어?",
     "writing": "이 글 제목이랑 태그 추천해줘: calloc은 malloc과 달리 메모리를 0으로 초기화한다. 초기화하지 않은 메모리를 읽으면 쓰레기 값이 나온다.",
     "summary": "35번 글 댓글 요약해줘",

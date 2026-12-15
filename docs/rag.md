@@ -2,7 +2,7 @@
 
 ## 1. 개요
 
-게시글과 댓글을 근거로 질문에 답하고, 답변이 근거로 쓴 게시글을 출처로 보여줍니다. `POST /api/rag/ask`로 쓰고, 검색 부분은 MCP 도구 `search_semantic`으로 Agent도 씁니다. AI 도우미 화면은 2026-12-15부터 Agent가 처리합니다([agent.md](agent.md)).
+게시글과 댓글을 근거로 질문에 답하고, 답변이 근거로 쓴 게시글을 출처로 보여줍니다. `POST /api/rag/ask`로 쓰고, 검색 부분은 MCP 도구 `search_semantic`으로 Agent도 씁니다. AI 도우미는 2026-12-15부터 Agent가 처리합니다([agent.md](agent.md)).
 
 ```
 질문 → Gemini 임베딩 → Chroma에서 chunk 10개 검색 → 점수 임계값 미만 버림
@@ -14,7 +14,7 @@
 
 ### 화면
 
-- `/assistant`는 `POST /api/agent/run`을 쓴다. 화면 명세는 [agent.md](agent.md). 이 API를 직접 부르는 화면은 없다.
+- 하단 AI 도우미 입력창은 `POST /api/agent/run`을 쓴다. 화면 명세는 [agent.md](agent.md). 이 API를 직접 부르는 화면은 없다.
 
 ### API `POST /api/rag/ask`
 

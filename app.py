@@ -2,7 +2,7 @@
 
 Flask는 JSON API만 제공하고, 화면(static/*.html)은 fetch로 API를 호출해 그린다.
 """
-from flask import Flask, jsonify, request, send_from_directory
+from flask import Flask, jsonify, redirect, request, send_from_directory
 
 import db
 import llm
@@ -65,7 +65,8 @@ def page_write():
 
 @app.get("/assistant")
 def page_assistant():
-    return send_from_directory("static", "assistant.html")
+    # AI 도우미는 모든 화면 하단 입력창(static/assistant.js)으로 옮겼다. 예전 주소는 목록으로 보낸다
+    return redirect("/#ask")
 
 
 # ---------- 게시판 API ----------

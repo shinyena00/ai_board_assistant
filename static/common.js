@@ -17,7 +17,7 @@ function fmtDate(iso) {
   return (iso || "").slice(0, 10);
 }
 
-// Agent 실행 결과: 요청 유형, 사용한 도구, 단계별 실행 과정(접기/펼치기) - /assistant와 글쓰기 점검이 같이 쓴다
+// Agent 실행 결과: 요청 유형, 사용한 도구, 단계별 실행 과정(접기/펼치기) - 하단 AI 도우미(assistant.js)와 글쓰기 점검이 같이 쓴다
 function agentRunHtml(r) {
   const used = r.tools_used.map(t => `<span class="tool">${esc(t.tool)}${t.count > 1 ? ` ×${t.count}` : ""}</span>`).join("") || "없음";
   const rows = r.calls.map(c => {
@@ -40,7 +40,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const header = document.createElement("header");
   header.innerHTML = `<nav>
     <a class="brand" href="/">정글 공부 게시판</a>
-    <a href="/">목록</a><a href="/write">글쓰기</a><a href="/assistant">AI 도우미</a>
+    <a href="/">목록</a><a href="/write">글쓰기</a>
   </nav>`;
   document.body.prepend(header);
 });

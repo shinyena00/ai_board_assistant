@@ -69,3 +69,13 @@ button:disabled { opacity: .5; cursor: default; }
 .check { white-space: normal; }
 .check h3 { font-size: 15px; margin: 14px 0 4px; } .check h3:first-child { margin-top: 0; }
 .check button { padding: 4px 10px; font-size: 13px; margin: 2px 4px 2px 0; }
+/* AI 도우미: 화면 맨 아래 고정 입력창 */
+#assistant { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; background: #fff; border-top: 1px solid #e3e5e8; box-shadow: 0 -4px 16px rgba(0, 0, 0, .06); }
+#assistant .ask { max-width: 920px; margin: 0 auto; padding: 12px 20px; display: flex; gap: 8px; align-items: flex-end; }
+#assistant .ask button { flex: none; }
+#assistant textarea { min-height: 0; height: 42px; resize: none; overflow-y: hidden; }
+#assistant .panel { max-width: 920px; max-height: 60vh; overflow-y: auto; margin: 0 auto; padding: 0 20px 14px; border-bottom: 1px solid #eef0f2; }
+#assistant .panel-head { position: sticky; top: 0; background: #fff; display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 14px 0 10px; }
+#assistant .panel-head b { overflow-wrap: anywhere; max-height: 4.5em; overflow-y: auto; }
+#assistant .panel-head button { flex: none; padding: 4px 12px; font-size: 13px; }
+#assistant .panel h3 { font-size: 15px; margin: 16px 0 4px; }
