@@ -22,6 +22,7 @@ from pydantic import BaseModel, Field
 import db
 import llm
 from rag import store
+from rag.answer import snippet as chunk_snippet
 
 log = logging.getLogger(__name__)
 
@@ -32,6 +33,10 @@ MAX_BODY = 50_000
 MAX_TAGS = 10
 MAX_TAG_LEN = 30
 SNIPPET_CHARS = 120
+
+SEMANTIC_MAX_QUERY = 500
+SEMANTIC_MAX_LIMIT = 5
+SEMANTIC_SNIPPET_CHARS = 500  # Agent가 이 조각만 보고도 답할 수 있게 검색 화면용(150자)보다 길게
 
 # detect_duplicate 임계값 (글 단위 벡터 코사인 유사도, 실측 근거는 docs/mcp.md M4)
 DUPLICATE_THRESHOLD = 0.90
@@ -77,12 +82,7 @@ def _upstream(call):
         return call()
     except Exception as e:
         log.warning("Gemini 호출 실패: %s", e)
-        msg = str(e)
-        if "RESOURCE_EXHAUSTED" in msg or "429" in msg:
-            raise ToolError("UPSTREAM_ERROR", "Gemini 무료 사용량 한도에 걸렸어요. 1분쯤 뒤에 다시 시도하세요")
-        if any(k in msg for k in ("UNAVAILABLE", "503", "504", "DEADLINE", "high demand", "imed out")):
-            raise ToolError("UPSTREAM_ERROR", "Gemini 서버가 혼잡하거나 응답 시간이 초과됐어요. 잠시 뒤에 다시 시도하세요")
-        raise ToolError("UPSTREAM_ERROR", "Gemini 호출에 실패했습니다")
+        raise ToolError("UPSTREAM_ERROR", llm.explain_error(e)[1] or "Gemini 호출에 실패했습니다")
 
 
 # ---------- 입력 검증 ----------
@@ -196,6 +196,19 @@ def search_posts(query=None, tags=None, date_from=None, date_to=None, limit=10):
         "snippet": _snippet(d["body"], query), "url": f"/posts/{d['_id']}",
     } for d in cursor]
     return {"total": total, "count": len(posts), "posts": posts}
+
+
+@tool
+def search_semantic(query, limit=5):
+    """질문의 뜻과 비슷한 글을 RAG 벡터 검색으로 찾는다. 답변은 만들지 않고 검색 결과만 (점수순, 임계값 미만은 제외)."""
+    query = _str("query", query, max_len=SEMANTIC_MAX_QUERY)
+    limit = _int("limit", limit, min_value=1, max_value=SEMANTIC_MAX_LIMIT)
+    hits = _upstream(lambda: store.search(query, max_posts=limit))
+    return {"count": len(hits), "posts": [{
+        "post_id": h["post_id"], "title": h["title"], "heading": h["heading"],
+        "snippet": chunk_snippet(h, SEMANTIC_SNIPPET_CHARS), "score": round(h["score"], 3),
+        "url": f"/posts/{h['post_id']}",
+    } for h in hits]}
 
 
 @tool

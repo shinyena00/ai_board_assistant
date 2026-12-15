@@ -24,6 +24,8 @@ CASES = [
     ("search_posts", "정상: 키워드 malloc + 태그 C + 2026년 9월", 
      {"query": "malloc", "tags": ["C"], "date_from": "2026-09-01", "date_to": "2026-09-30", "limit": 5}),
     ("search_posts", "오류: limit 범위 초과", {"query": "malloc", "limit": 50}),
+    ("search_semantic", "정상: 질문의 뜻으로 검색", {"query": "free 한 뒤에 다시 할당하면 왜 같은 주소가 나와?", "limit": 3}),
+    ("search_semantic", "오류: 빈 질문", {"query": "  "}),
     ("get_post", "정상: 35번 글", {"post_id": 35}),
     ("get_post", "오류: 없는 글", {"post_id": 9999}),
     ("detect_duplicate", "정상: 35번과 거의 같은 글 초안", {"title": DRAFT_TITLE, "body": DRAFT_BODY}),
@@ -45,6 +47,9 @@ def show_data(tool, d):
         print(f"     전체 {d['total']}개 중 {d['count']}개")
         for p in d["posts"]:
             print(f"     - [{p['id']}] {p['title']}  {p['created_at'][:10]}  {p['tags']}")
+    elif tool == "search_semantic":
+        for p in d["posts"]:
+            print(f"     - [{p['post_id']}] {p['title']} > {p['heading']}  {p['score']:.3f}")
     elif tool == "get_post":
         print(f"     [{d['id']}] {d['title']}  ({d['author']}, {d['created_at'][:10]}, 태그 {d['tags']})")
         print(f"     본문 {len(d['body'])}자, 댓글 {len(d['comments'])}개: {_cut(d['body'])}")

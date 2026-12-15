@@ -6,18 +6,20 @@
 <body><main>
   <div class="card">
     <h1>AI 도우미</h1>
-    <p class="meta">게시판 글을 근거로 답합니다. 답변이 인용한 게시글이 함께 표시됩니다.</p>
+    <p class="meta">게시판을 조사해서 답합니다. 질문 답변, 중복 글 확인, 제목·태그 추천, 글·댓글 요약을 할 수 있어요.</p>
     <textarea id="q" style="min-height:80px" placeholder="예: 스택 카나리는 어떤 공격을 막아?"></textarea>
     <div class="row"><button id="ask">질문하기</button><span id="err" class="error"></span></div>
   </div>
   <div class="card"><h1 style="font-size:17px">답변</h1><div id="answer" class="md meta">아직 질문이 없습니다</div></div>
+  <div class="card" id="runCard" hidden><div id="run"></div></div>
   <div class="card"><h1 style="font-size:17px">참고한 글</h1><div id="sources" class="meta">-</div></div>
 </main>
 <script>
-// 답변 속 [36] 인용을 게시글 링크로 바꾼다
-function renderAnswer(text) {
+// 답변 속 [36] 인용을 게시글 링크로 바꾼다 (도구 결과에 나온 글 번호만, 코드의 a[0] 같은 건 그대로)
+function renderAnswer(text, sources) {
+  const ids = new Set(sources.map(s => String(s.post_id)));
   const html = DOMPurify.sanitize(marked.parse(text, { breaks: true, gfm: true }));
-  return html.replace(/\[(\d+)\](?!\()/g, (_, n) => `<a class="cite" href="/posts/${n}">[${n}]</a>`);
+  return html.replace(/\[(\d+)\](?!\()/g, (m, n) => ids.has(n) ? `<a class="cite" href="/posts/${n}">[${n}]</a>` : m);
 }
 
 function renderSources(list) {
@@ -26,8 +28,8 @@ function renderSources(list) {
     <div class="source">
       <a href="${esc(s.url)}"><b>${s.post_id}번 ${esc(s.title)}</b></a>
       ${s.heading ? `<span class="meta"> · ${esc(s.heading)}</span>` : ""}
-      <span class="meta" title="유사도 점수"> · ${s.score}</span>
-      <div class="snippet">${esc(s.snippet)}</div>
+      ${s.score != null ? `<span class="meta" title="유사도 점수"> · ${s.score}</span>` : ""}
+      ${s.snippet ? `<div class="snippet">${esc(s.snippet)}</div>` : ""}
     </div>`).join("");
 }
 
@@ -37,13 +39,16 @@ async function ask() {
   if (!q) { err.textContent = "질문을 입력하세요"; return; }
   const btn = document.getElementById("ask"); btn.disabled = true;
   const answer = document.getElementById("answer");
-  answer.classList.add("meta"); answer.textContent = "게시글을 찾고 답변을 만드는 중...";
+  answer.classList.add("meta"); answer.textContent = "도구를 골라 게시판을 조사하는 중... (보통 5~30초)";
   document.getElementById("sources").textContent = "-";
+  document.getElementById("runCard").hidden = true;
   try {
-    const r = await api("/api/rag/ask", { method: "POST", body: JSON.stringify({ question: q }) });
+    const r = await api("/api/agent/run", { method: "POST", body: JSON.stringify({ question: q }) });
     answer.classList.remove("meta");
-    answer.innerHTML = renderAnswer(r.answer);
-    document.getElementById("sources").innerHTML = renderSources(r.sources || []);
+    answer.innerHTML = renderAnswer(r.answer, r.sources);
+    document.getElementById("sources").innerHTML = renderSources(r.sources);
+    document.getElementById("run").innerHTML = agentRunHtml(r);
+    document.getElementById("runCard").hidden = false;
   } catch (e) {
     answer.textContent = "";
     err.textContent = e.message;

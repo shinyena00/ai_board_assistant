@@ -25,12 +25,12 @@ def _context(hits):
     return "\n\n---\n\n".join(blocks)
 
 
-def _snippet(hit):
+def snippet(hit, limit=SNIPPET_CHARS):
     best = max(hit["chunks"], key=lambda c: c["score"])["text"]
     # chunk 앞의 "제목 경로 / 태그" 머리말은 빼고 본문만
     body = best.split("\n\n", 1)[-1]
     body = re.sub(r"\s+", " ", body).strip()
-    return body[:SNIPPET_CHARS] + ("…" if len(body) > SNIPPET_CHARS else "")
+    return body[:limit] + ("…" if len(body) > limit else "")
 
 
 def ask(question):
@@ -50,7 +50,7 @@ def ask(question):
         "post_id": h["post_id"],
         "title": h["title"],
         "heading": h["heading"],
-        "snippet": _snippet(h),
+        "snippet": snippet(h),
         "score": round(h["score"], 3),
         "url": f"/posts/{h['post_id']}",
         "source_url": h["source_url"],

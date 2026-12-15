@@ -82,9 +82,18 @@ def search_posts(
     date_to: schema("작성일 끝 YYYY-MM-DD (포함)", **DATE) = None,
     limit: schema("최대 개수 1~20, 기본 10", type="integer", minimum=1, maximum=20) = 10,
 ) -> dict:
-    """게시글을 키워드·태그·작성 기간으로 찾는다 (최신순). 질문의 뜻으로 찾는 의미 검색은 RAG(/api/rag/ask)가 담당한다."""
+    """게시글을 키워드·태그·작성 기간으로 찾는다 (최신순). 질문의 뜻으로 찾는 의미 검색은 search_semantic을 쓴다."""
     return _call("search_posts", tools.search_posts,
                  query=query, tags=tags, date_from=date_from, date_to=date_to, limit=limit)
+
+
+@mcp.tool()
+def search_semantic(
+    query: schema("찾고 싶은 내용을 담은 질문이나 문장 (500자 이하)", type="string"),
+    limit: schema("최대 글 수 1~5, 기본 5", type="integer", minimum=1, maximum=5) = 5,
+) -> dict:
+    """질문의 뜻과 비슷한 게시글을 벡터 검색으로 찾아 글 번호, 제목, 관련 부분, 점수를 돌려준다. 개념·이유를 묻는 질문에 먼저 쓴다."""
+    return _call("search_semantic", tools.search_semantic, query=query, limit=limit)
 
 
 @mcp.tool()

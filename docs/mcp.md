@@ -2,7 +2,7 @@
 
 ## 1. 개요
 
-게시판 기능을 MCP(Model Context Protocol) 도구 5개로 노출합니다. 진짜 MCP 서버(FastMCP, stdio)라서 다음 단계 Agent나 다른 MCP 클라이언트(Claude Desktop 등)가 서버를 띄워 도구를 고르고 호출할 수 있습니다. 도구 로직은 순수 함수로 분리해 Flask API(상세 페이지 "AI 요약")도 같은 함수를 씁니다.
+게시판 기능을 MCP(Model Context Protocol) 도구 6개로 노출합니다. 진짜 MCP 서버(FastMCP, stdio)라서 Agent([agent.md](agent.md))나 다른 MCP 클라이언트(Claude Desktop 등)가 서버를 띄워 도구를 고르고 호출할 수 있습니다. 도구 로직은 순수 함수로 분리해 Flask API(상세 페이지 "AI 요약")도 같은 함수를 씁니다.
 
 ```
 MCP 클라이언트(Agent, demo_client) ──stdio──▶ board_mcp/server.py (FastMCP, 호출 로그)
@@ -16,6 +16,7 @@ Flask (/api/posts/<id>/summary) ─────────────▶ board
 | 도구 | 하는 일 | 외부 호출 |
 | --- | --- | --- |
 | `search_posts` | 제목·본문 키워드 + 태그 + 기간으로 글 찾기 | MongoDB |
+| `search_semantic` | 질문의 뜻과 비슷한 글 찾기 (RAG 검색 결과만) | Gemini 임베딩, Chroma |
 | `get_post` | 글 하나(본문·댓글) | MongoDB |
 | `detect_duplicate` | 작성 중인 글과 비슷한 기존 글 (중복 / 관련) | Gemini 임베딩, Chroma |
 | `suggest_tags` | 기존 태그 목록에서 태그 추천, 새 태그 최대 1개 | Gemini |
@@ -62,6 +63,12 @@ python -m board_mcp.demo_client get_post   # 도구 하나만
 
 - 인자를 모두 비우면 최신 글 `limit`개. 정렬은 최신순(작성일, 같으면 번호).
 - `data`: `{total, count, posts: [{id, title, author, tags, created_at, comment_count, snippet, url}]}`. `total`은 조건에 맞는 전체 개수, `snippet`은 키워드 주변 120자(키워드 없으면 본문 앞).
+
+#### `search_semantic(query, limit=5)` (→ M9)
+
+- `query` 필수 500자 이하, `limit` 정수 1~5.
+- RAG와 같은 검색(`rag.store.search`, 임계값 [rag.md](rag.md) R7)을 하고 답변은 만들지 않는다. 임계값을 넘는 글이 없으면 빈 목록.
+- `data`: `{count, posts: [{post_id, title, heading, snippet, score, url}]}`, 점수순. `snippet`은 가장 비슷한 chunk의 앞 500자.
 
 #### `get_post(post_id)`
 
@@ -117,13 +124,14 @@ MCP 서버로 들어온 호출마다 `logs/mcp.jsonl`에 한 줄 (`logs/`는 git
 - 응답 `200`: `summarize_thread`의 `data` 그대로. 오류는 위 표의 상태 코드와 `{error: message}`.
 - 화면: 요약, 핵심 내용 목록, 댓글 요약. 저장된 요약이면 "저장된 요약" 표시. 요청 중에는 버튼 비활성화.
 
-### 시연/테스트 스크립트 결과 (2026-12-14)
+### 시연/테스트 스크립트 결과 (2026-12-14, `search_semantic`은 2026-12-15)
 
-`python -m board_mcp.demo_client` — 실제 MCP 클라이언트(stdio)로 서버를 띄워 호출, 10/10 기대대로 동작.
+`python -m board_mcp.demo_client` — 실제 MCP 클라이언트(stdio)로 서버를 띄워 호출, 12/12 기대대로 동작.
 
 | 도구 | 정상 호출 | 결과 | 오류 호출 | 결과 |
 | --- | --- | --- | --- | --- |
 | `search_posts` | `malloc` + 태그 `C` + 2026-09 | 3개(38, 35, 33), 52ms | `limit: 50` | `INVALID_ARGUMENT` |
+| `search_semantic` | "free 한 뒤에 다시 할당하면 왜 같은 주소가 나와?" | 성공, 1.0초 | 빈 질문 | `INVALID_ARGUMENT` |
 | `get_post` | 35 | 본문 3437자, 댓글 3개, 5ms | 9999 | `NOT_FOUND` |
 | `detect_duplicate` | 35번과 거의 같은 초안 | 중복 가능성 높음: 35(0.915), 관련 39·33·37, 0.9초 | 빈 제목 | `INVALID_ARGUMENT` |
 | `suggest_tags` | malloc 초안 | `malloc, memory, security`, 새 태그 없음, 1.5초 | `body: 123` | `INVALID_ARGUMENT` |
@@ -142,7 +150,7 @@ MCP 서버로 들어온 호출마다 `logs/mcp.jsonl`에 한 줄 (`logs/`는 git
 
 ## 3. 결정과 이유
 
-### M1. 도구 5개 — 확정
+### M1. 도구 5개 — 확정 (2026-12-15 M9로 6개)
 
 - 결정: `search_posts`, `get_post`, `detect_duplicate`, `suggest_tags`, `summarize_thread`
 - 뺀 것: `create_post_draft`(Gemini가 글 초안 작성). 게시판 데이터를 쓰는 도구가 아니라 LLM 글쓰기 자체라 Agent가 직접 하면 되고, 도구로 두면 Agent가 불필요하게 고를 수 있다.
@@ -157,7 +165,7 @@ MCP 서버로 들어온 호출마다 `logs/mcp.jsonl`에 한 줄 (`logs/`는 git
 
 ### M3. search_posts는 키워드 검색 — 확정
 
-- 결정: 제목·본문 문자열 부분 일치 + 태그 + 기간 필터. 의미 검색은 RAG가 담당한다.
+- 결정: 제목·본문 문자열 부분 일치 + 태그 + 기간 필터. 의미 검색은 RAG가 담당한다(도구로는 `search_semantic`, M9).
 - 이유: RAG는 "질문의 뜻"으로 찾지만 "9월에 쓴 malloc 태그 글", "제목에 Pintos 들어간 글"처럼 정확한 조건 검색은 못 한다. Agent가 두 가지를 골라 쓸 수 있게 역할을 나눴다.
 - 태그는 "모두 포함"(AND). `limit` 최대 20은 Agent 컨텍스트가 너무 커지지 않게.
 
@@ -207,6 +215,12 @@ MCP 서버로 들어온 호출마다 `logs/mcp.jsonl`에 한 줄 (`logs/`는 git
 - 결정: `logs/mcp.jsonl`에 호출마다 한 줄(시간, 도구, 입력, ok, duration_ms, error). `logs/`는 git 제외.
 - 이유: Agent가 어떤 도구를 어떤 인자로 몇 번 불렀는지, 어디서 느리거나 실패했는지 확인하려고. JSON Lines라 한 줄씩 추가하기 쉽고 나중에 집계하기도 쉽다.
 
+### M9. search_semantic 추가 — 확정
+
+- 결정: RAG 검색을 MCP 도구로 추가한다. 답변은 만들지 않고 찾은 글과 조각만 돌려준다.
+- 이유: Agent가 개념 질문에 답하려면 뜻으로 찾는 검색이 필요하다. 답변은 Agent가 여러 도구 결과를 모아 쓰므로 도구 안에서 또 만들면 Gemini 호출만 늘어난다.
+- 조각은 500자: RAG 화면용 150자로는 답할 근거가 부족하다.
+
 ## 4. 변경 이력
 
 - 2026-12-14 MCP 결정 M1~M8 (도구 5개, `create_post_draft` 제외)
@@ -214,3 +228,5 @@ MCP 서버로 들어온 호출마다 `logs/mcp.jsonl`에 한 줄 (`logs/`는 git
 - 2026-12-14 `detect_duplicate` 임계값: 0.85/0.75 → 0.90/0.78 (실측, M4)
 - 2026-12-14 상세 페이지 "AI 요약" 버튼 연결 (`POST /api/posts/<id>/summary`, 캐시)
 - 2026-12-14 RAG 답변의 Gemini 설정을 `llm.py`로 옮겨 MCP 도구와 같이 씀
+- 2026-12-15 `search_semantic` 추가 (도구 6개, M9), 시연 스크립트 12/12
+- 2026-12-15 Gemini 오류 안내 문구를 `llm.explain_error`로 모음 (RAG API, MCP 도구, Agent 공통)

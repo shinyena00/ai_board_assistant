@@ -5,6 +5,8 @@ Flask는 JSON API만 제공하고, 화면(static/*.html)은 fetch로 API를 호�
 from flask import Flask, jsonify, request, send_from_directory
 
 import db
+import llm
+from agent import check_draft, loop as agent_loop
 from board_mcp import tools as mcp_tools
 from rag import answer as rag_answer
 from rag import store as rag_store
@@ -18,6 +20,7 @@ MAX_TAGS = 10
 PAGE_SIZE = 10
 MAX_PAGE_SIZE = 100
 MAX_QUESTION = 500
+MAX_REQUEST = 2000  # Agent 요청 (글 초안을 붙여 넣을 수 있어서 RAG 질문보다 길게)
 
 
 def error(message, status=400):
@@ -134,12 +137,8 @@ def api_rag_ask():
         return jsonify(rag_answer.ask(question))
     except Exception as e:
         app.logger.exception("RAG 실패")
-        msg = str(e)
-        if "RESOURCE_EXHAUSTED" in msg:
-            return error("Gemini 무료 사용량 한도에 걸렸어요. 1분쯤 뒤에 다시 시도하세요", 429)
-        if any(k in msg for k in ("UNAVAILABLE", "503", "504", "DEADLINE", "high demand", "imed out")):
-            return error("Gemini 서버가 혼잡해서 답변을 못 받았어요. 잠시 뒤에 다시 시도하세요", 503)
-        return error("답변 생성 중 오류가 발생했습니다", 502)
+        status, message = llm.explain_error(e)
+        return error(message or "답변 생성 중 오류가 발생했습니다", status)
 
 
 TOOL_STATUS = {"INVALID_ARGUMENT": 400, "NOT_FOUND": 404, "UPSTREAM_ERROR": 503, "INTERNAL": 500}
@@ -156,7 +155,32 @@ def api_post_summary(post_id):
 
 @app.post("/api/agent/run")
 def api_agent_run():
-    return error("Agent는 아직 구현 전입니다", 501)
+    """mode=ask(기본): {question} → Agent 답변 / mode=check_draft: {title?, body} → 글쓰기 점검"""
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return error("JSON 객체로 요청하세요")
+    mode = data.get("mode", "ask")
+    if mode not in ("ask", "check_draft"):
+        return error("mode는 ask 또는 check_draft여야 합니다")
+    fields = {k: data.get(k) or "" for k in ("question", "title", "body")}
+    if not all(isinstance(v, str) for v in fields.values()):
+        return error("question, title, body는 문자열이어야 합니다")
+    question, title, body = (fields[k].strip() for k in ("question", "title", "body"))
+    try:
+        if mode == "check_draft":
+            if not body:
+                return error("점검할 본문을 입력하세요")
+            if len(title) > MAX_TITLE or len(body) > MAX_BODY:
+                return error("제목 또는 본문이 너무 깁니다")
+            return jsonify(check_draft.run(title, body))
+        if not question:
+            return error("질문을 입력하세요")
+        if len(question) > MAX_REQUEST:
+            return error(f"질문은 {MAX_REQUEST}자 이하로 입력하세요")
+        return jsonify(agent_loop.run(question))
+    except agent_loop.AgentError as e:
+        app.logger.exception("Agent 실패")
+        return error(e.message, e.status)
 
 
 if __name__ == "__main__":

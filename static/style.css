@@ -59,3 +59,13 @@ button:disabled { opacity: .5; cursor: default; }
 .pager a:hover { border-color: #2563eb; color: #2563eb; }
 .pager .current { background: #2563eb; color: #fff; font-weight: 600; }
 .pager .disabled { color: #c4c8cd; border: 1px solid #f0f1f3; }
+/* Agent 실행 결과 */
+.run { font-size: 14px; line-height: 1.9; }
+.run summary { cursor: pointer; color: #2563eb; }
+.run .tool { display: inline-block; background: #f1f3f5; border-radius: 6px; padding: 0 8px; margin-right: 4px; font-family: Consolas, monospace; font-size: 13px; }
+.run .step { border-top: 1px solid #eef0f2; padding: 6px 0; }
+.run .snippet { font-size: 13px; color: #4b5563; line-height: 1.5; overflow-wrap: anywhere; }
+.run .state.ok { color: #15803d; } .run .state.fail { color: #b91c1c; } .run .state.blocked { color: #b45309; }
+.check { white-space: normal; }
+.check h3 { font-size: 15px; margin: 14px 0 4px; } .check h3:first-child { margin-top: 0; }
+.check button { padding: 4px 10px; font-size: 13px; margin: 2px 4px 2px 0; }
