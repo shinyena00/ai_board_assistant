@@ -50,7 +50,9 @@
           <button id="aiAsk">질문</button>
         </div>
       </div>
-      <button class="chat-open" id="aiOpen" title="AI 도우미"><span aria-hidden="true">💬</span><i></i></button>`;
+      <button class="chat-open" id="aiOpen" title="AI 도우미"><svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true">
+          <path fill="#fff" d="M16 4C9.1 4 3.5 9.1 3.5 15.4c0 3.4 1.6 6.4 4.2 8.5-.1 1.5-.7 2.9-1.7 4-.3.4 0 1 .5.9 2.3-.2 4.4-1 6.1-2.3 1.1.2 2.2.4 3.4.4 6.9 0 12.5-5.1 12.5-11.5S22.9 4 16 4z"/>
+          <g fill="#2563eb"><circle cx="10.5" cy="15.4" r="1.8"/><circle cx="16" cy="15.4" r="1.8"/><circle cx="21.5" cy="15.4" r="1.8"/></g></svg><i></i></button>`;
     document.body.append(root);
     const $ = id => document.getElementById(id);
     const input = $("aiInput"), log = $("aiLog");
