@@ -14,7 +14,7 @@
 
 ### 화면
 
-- 하단 AI 도우미 입력창은 `POST /api/agent/run`을 쓴다. 화면 명세는 [agent.md](agent.md). 이 API를 직접 부르는 화면은 없다.
+- AI 도우미 챗봇 창은 `POST /api/agent/run`을 쓴다. 화면 명세는 [agent.md](agent.md). 이 API를 직접 부르는 화면은 없다.
 
 ### API `POST /api/rag/ask`
 

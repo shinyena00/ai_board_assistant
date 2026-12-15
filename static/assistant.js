@@ -1,7 +1,12 @@
-// AI 도우미: 모든 화면 맨 아래에 고정된 입력창. 답변은 입력창 위로 펼쳐진다 (POST /api/agent/run)
-// 글을 눌러 다른 화면으로 가도 마지막 질문과 답변이 남게 sessionStorage에 저장한다 (브라우저 탭을 닫으면 사라짐)
+// AI 도우미: 모든 화면 오른쪽 아래의 챗봇 창 (POST /api/agent/run)
+// 대화 전체, 쓰던 질문, 창 열림 상태를 sessionStorage에 저장해서 다른 화면으로 가도 이어진다 (브라우저 탭을 닫으면 사라짐).
+// 질문은 서버가 비동기로 처리하고 GET /api/agent/results/<request_id>로 결과를 확인한다. 화면을 옮기면 새 화면에서 이어서 확인한다.
 (() => {
-  const KEY = "assistant";
+  const KEY = "assistant.chat";
+  const POLL_MS = 1500;
+
+  const blank = () => ({ open: false, draft: "", messages: [], pending: null });
+  const load = () => { try { return { ...blank(), ...JSON.parse(sessionStorage.getItem(KEY)) }; } catch { return blank(); } };
 
   // 답변 속 [36] 인용을 게시글 링크로 바꾼다 (도구 결과에 나온 글 번호만, 코드의 a[0] 같은 건 그대로)
   function renderAnswer(text, sources) {
@@ -11,89 +16,134 @@
   }
 
   function renderSources(list) {
-    return list.map(s => `
+    if (!list.length) return "";
+    return `<details><summary>참고한 글 ${list.length}개</summary>${list.map(s => `
       <div class="source">
         <a href="${esc(s.url)}"><b>${s.post_id}번 ${esc(s.title)}</b></a>
         ${s.heading ? `<span class="meta"> · ${esc(s.heading)}</span>` : ""}
         ${s.score != null ? `<span class="meta" title="유사도 점수"> · ${s.score}</span>` : ""}
         ${s.snippet ? `<div class="snippet">${esc(s.snippet)}</div>` : ""}
-      </div>`).join("");
+      </div>`).join("")}</details>`;
   }
 
-  const load = () => { try { return JSON.parse(sessionStorage.getItem(KEY)); } catch { return null; } };
-  const save = v => { try { sessionStorage.setItem(KEY, JSON.stringify(v)); } catch { /* 저장 못 해도 동작에는 문제없음 */ } };
+  function renderMessage(m) {
+    if (m.role === "user") return `<div class="msg user">${esc(m.text)}</div>`;
+    if (m.error) return `<div class="msg bot error">${esc(m.error)}</div>`;
+    const r = m.result;
+    return `<div class="msg bot"><div class="md">${renderAnswer(r.answer, r.sources)}</div>${renderSources(r.sources)}${agentRunHtml(r)}</div>`;
+  }
+
+  const INTRO = `<div class="msg bot">게시판을 조사해서 답해 드려요. 질문마다 따로 답하니 글 번호나 주제를 함께 적어 주세요.
+    <ul><li>스택 카나리는 어떤 공격을 막아?</li><li>9월에 쓴 malloc 태그 글 찾아줘</li><li>35번 글 댓글 요약해줘</li></ul></div>`;
 
   document.addEventListener("DOMContentLoaded", () => {
-    const bar = document.createElement("section");
-    bar.id = "assistant";
-    bar.setAttribute("aria-label", "AI 도우미");
-    bar.innerHTML = `
-      <div class="panel" id="aiPanel" hidden>
-        <div class="panel-head"><b id="aiQuestion"></b><button class="secondary" id="aiClose">접기</button></div>
-        <div id="aiResult" aria-live="polite"></div>
+    const root = document.createElement("section");
+    root.id = "assistant";
+    root.setAttribute("aria-label", "AI 도우미");
+    root.innerHTML = `
+      <div class="chat" id="aiChat" hidden>
+        <div class="chat-head"><b>AI 도우미</b>
+          <button class="secondary" id="aiClear">대화 지우기</button><button class="secondary" id="aiClose" aria-label="창 닫기">닫기</button></div>
+        <div class="chat-log" id="aiLog" aria-live="polite"></div>
+        <div class="chat-ask">
+          <textarea id="aiInput" rows="1" maxlength="2000" aria-label="AI 도우미에게 질문" placeholder="질문을 입력하세요"></textarea>
+          <button id="aiAsk">질문</button>
+        </div>
       </div>
-      <div class="ask">
-        <button class="secondary" id="aiOpen" hidden>지난 답변</button>
-        <textarea id="aiInput" rows="1" maxlength="2000" aria-label="AI 도우미에게 질문" placeholder="AI 도우미에게 물어보세요 (질문, 중복 글 확인, 제목·태그 추천, 글 요약)"></textarea>
-        <button id="aiAsk">질문</button>
-      </div>`;
-    document.body.append(bar);
+      <button class="chat-open" id="aiOpen" title="AI 도우미"><span aria-hidden="true">💬</span><i></i></button>`;
+    document.body.append(root);
     const $ = id => document.getElementById(id);
-    const input = $("aiInput"), btn = $("aiAsk"), result = $("aiResult");
+    const input = $("aiInput"), log = $("aiLog");
+    let state = load();
+    let leaving = false;   // 화면을 떠나며 끊긴 확인 요청을 오류로 기록하지 않게
+    let timer = null;
 
-    function setOpen(open) {
-      $("aiPanel").hidden = !open;
-      $("aiOpen").hidden = open || !result.innerHTML;
-      const last = load();
-      if (last) save({ ...last, open });
+    // 저장 공간(보통 5MB)이 차면 오래된 메시지부터 버린다
+    function save() {
+      for (;;) {
+        try { sessionStorage.setItem(KEY, JSON.stringify(state)); return; }
+        catch { if (!state.messages.length) return; state.messages = state.messages.slice(2); }
+      }
     }
 
-    function show(question, r) {
-      $("aiQuestion").textContent = question;
-      result.innerHTML = `<div class="md">${renderAnswer(r.answer, r.sources)}</div>
-        ${r.sources.length ? `<h3>참고한 글</h3>${renderSources(r.sources)}` : ""}
-        <h3>실행 정보</h3>${agentRunHtml(r)}`;
+    function render() {
+      $("aiChat").hidden = !state.open;
+      $("aiOpen").hidden = state.open;
+      $("aiOpen").classList.toggle("busy", !!state.pending);
+      $("aiOpen").setAttribute("aria-label", state.pending ? "AI 도우미 열기 (답변 중)" : "AI 도우미 열기");
+      document.body.classList.toggle("chat-on", state.open);  // 넓은 화면에서는 본문을 왼쪽으로 밀어 입력칸을 가리지 않는다
+      log.innerHTML = (state.messages.length ? state.messages.map(renderMessage).join("") : INTRO)
+        + (state.pending ? `<div class="msg bot meta">도구를 골라 게시판을 조사하는 중... (보통 5~40초)</div>` : "");
+      $("aiAsk").disabled = $("aiClear").disabled = !!state.pending;
+      scroll();
     }
 
-    async function ask() {
-      const q = input.value.trim();
-      if (!q || btn.disabled) return;
-      btn.disabled = true;
-      sessionStorage.removeItem(KEY);
-      $("aiQuestion").textContent = q;
-      result.innerHTML = `<span class="meta">도구를 골라 게시판을 조사하는 중... (보통 5~40초, 다른 화면으로 가면 취소돼요)</span>`;
-      setOpen(true);
-      $("aiPanel").scrollTop = 0;
-      try {
-        const r = await api("/api/agent/run", { method: "POST", body: JSON.stringify({ question: q }) });
-        show(q, r);
-        save({ question: q, result: r, open: !$("aiPanel").hidden });
-        input.value = ""; resize();
-      } catch (e) {
-        result.innerHTML = `<span class="error">${esc(e.message)}</span>`;  // 질문은 입력창에 남겨서 다시 보낼 수 있게
-      } finally { btn.disabled = false; }
+    // 새 답변은 답변의 처음부터 보이게 마지막 질문 위치로 맞춘다
+    function scroll() {
+      const users = log.querySelectorAll(".msg.user"), last = users[users.length - 1];
+      if (last) log.scrollTop = last.offsetTop - 10;
     }
 
     function resize() {
       input.style.height = "auto";
-      input.style.height = Math.min(input.scrollHeight + 2, 140) + "px";
-    input.style.overflowY = input.scrollHeight + 2 > 140 ? "auto" : "hidden";
+      input.style.height = Math.min(input.scrollHeight + 2, 120) + "px";
+      input.style.overflowY = input.scrollHeight + 2 > 120 ? "auto" : "hidden";
     }
 
-    btn.onclick = ask;
-    $("aiClose").onclick = () => setOpen(false);
+    function setOpen(open) {
+      state.open = open; save(); render();
+      if (open) { resize(); input.focus(); }
+    }
+
+    function finish(id, message) {
+      if (leaving || state.pending !== id) return;  // 이미 받은 답변
+      state.pending = null;
+      state.messages = [...state.messages, message];
+      save(); render();
+    }
+
+    async function ask() {
+      const q = input.value.trim();
+      if (!q || state.pending) return;
+      const id = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, "0")).join("");
+      state.messages = [...state.messages, { role: "user", text: q }];
+      state.pending = id; state.draft = ""; input.value = "";
+      save(); resize(); render();
+      try {
+        await api("/api/agent/run", { method: "POST", body: JSON.stringify({ question: q, request_id: id }) });
+        if (!leaving) poll();
+      } catch (e) {
+        finish(id, { role: "bot", error: e.message });
+      }
+    }
+
+    // 기다리는 답변이 있으면 끝날 때까지 확인한다 (다른 화면에서 보낸 질문도)
+    async function poll() {
+      const id = state.pending;
+      if (!id) return;
+      clearTimeout(timer);
+      try {
+        const res = await fetch(`/api/agent/results/${id}`);
+        if (res.status === 202) { if (!leaving) timer = setTimeout(poll, POLL_MS); return; }
+        const data = await res.json();
+        finish(id, res.ok ? { role: "bot", result: data } : { role: "bot", error: data.error });
+      } catch { finish(id, { role: "bot", error: "답변을 받지 못했어요. 다시 질문해 주세요" }); }
+    }
+
+    $("aiAsk").onclick = ask;
     $("aiOpen").onclick = () => setOpen(true);
-    input.addEventListener("input", resize);
+    $("aiClose").onclick = () => setOpen(false);
+    $("aiClear").onclick = () => { state.messages = []; save(); render(); };
+    input.addEventListener("input", () => { state.draft = input.value; save(); resize(); });
     input.addEventListener("keydown", e => {
       // Enter 전송, Shift+Enter 줄바꿈. 한글 조합 중 Enter는 보내지 않는다
       if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); ask(); }
     });
-    // 입력창 높이만큼 본문 아래를 비워서 마지막 내용이 가려지지 않게
-    new ResizeObserver(() => { document.body.style.paddingBottom = bar.querySelector(".ask").offsetHeight + 16 + "px"; })
-      .observe(bar.querySelector(".ask"));
+    window.addEventListener("pagehide", () => { leaving = true; clearTimeout(timer); });
 
-    const last = load();
-    if (last) { show(last.question, last.result); setOpen(last.open); }
-    if (location.hash === "#ask") input.focus();
+    function start() { leaving = false; state = load(); input.value = state.draft; render(); resize(); poll(); }
+    window.addEventListener("pageshow", e => { if (e.persisted) start(); });  // 뒤로 가기로 되살아난 화면
+    if (location.hash === "#ask") { state.open = true; save(); }
+    start();
   });
 })();

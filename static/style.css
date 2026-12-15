@@ -69,13 +69,27 @@ button:disabled { opacity: .5; cursor: default; }
 .check { white-space: normal; }
 .check h3 { font-size: 15px; margin: 14px 0 4px; } .check h3:first-child { margin-top: 0; }
 .check button { padding: 4px 10px; font-size: 13px; margin: 2px 4px 2px 0; }
-/* AI 도우미: 화면 맨 아래 고정 입력창 */
-#assistant { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; background: #fff; border-top: 1px solid #e3e5e8; box-shadow: 0 -4px 16px rgba(0, 0, 0, .06); }
-#assistant .ask { max-width: 920px; margin: 0 auto; padding: 12px 20px; display: flex; gap: 8px; align-items: flex-end; }
-#assistant .ask button { flex: none; }
-#assistant textarea { min-height: 0; height: 42px; resize: none; overflow-y: hidden; }
-#assistant .panel { max-width: 920px; max-height: 60vh; overflow-y: auto; margin: 0 auto; padding: 0 20px 14px; border-bottom: 1px solid #eef0f2; }
-#assistant .panel-head { position: sticky; top: 0; background: #fff; display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 14px 0 10px; }
-#assistant .panel-head b { overflow-wrap: anywhere; max-height: 4.5em; overflow-y: auto; }
-#assistant .panel-head button { flex: none; padding: 4px 12px; font-size: 13px; }
-#assistant .panel h3 { font-size: 15px; margin: 16px 0 4px; }
+/* AI 도우미: 오른쪽 아래 챗봇 창 */
+#assistant { position: fixed; right: 20px; bottom: 20px; z-index: 10; }
+#assistant [hidden] { display: none !important; }
+#assistant .chat-open { position: relative; width: 56px; height: 56px; padding: 0; border-radius: 50%; font-size: 24px; box-shadow: 0 4px 16px rgba(0, 0, 0, .18); }
+#assistant .chat-open i { display: none; position: absolute; top: 0; right: 0; width: 16px; height: 16px; border-radius: 50%; background: #f59e0b; border: 2px solid #fff; animation: ai-busy 1s infinite alternate; }
+#assistant .chat-open.busy i { display: block; }
+@keyframes ai-busy { to { opacity: .35; } }
+body { padding-bottom: 80px; } /* 닫힌 버튼이 마지막 내용을 가리지 않게 */
+@media (min-width: 760px) { body.chat-on { padding-right: 420px; } } /* 창이 열리면 본문을 왼쪽으로 */
+#assistant .chat { width: min(400px, calc(100vw - 24px)); height: min(640px, calc(100vh - 40px)); display: flex; flex-direction: column; background: #fff; border: 1px solid #e3e5e8; border-radius: 14px; box-shadow: 0 8px 32px rgba(0, 0, 0, .18); overflow: hidden; }
+#assistant .chat-head { display: flex; align-items: center; gap: 6px; padding: 12px 14px; border-bottom: 1px solid #e3e5e8; }
+#assistant .chat-head b { margin-right: auto; }
+#assistant .chat-head button { padding: 4px 10px; font-size: 13px; }
+#assistant .chat-log { position: relative; flex: 1; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 10px; background: #f6f7f9; }
+#assistant .msg { max-width: 94%; padding: 10px 12px; border-radius: 12px; font-size: 14px; line-height: 1.6; overflow-wrap: anywhere; }
+#assistant .msg.user { align-self: flex-end; background: #2563eb; color: #fff; white-space: pre-wrap; }
+#assistant .msg.bot { align-self: flex-start; background: #fff; border: 1px solid #e3e5e8; }
+#assistant .msg ul { margin: 6px 0 0; padding-left: 1.4em; }
+#assistant .msg .md { font-size: 14px; }
+#assistant .msg details, #assistant .msg .run { margin-top: 6px; font-size: 13px; }
+#assistant .msg summary { cursor: pointer; color: #2563eb; }
+#assistant .chat-ask { display: flex; gap: 8px; align-items: flex-end; padding: 10px 12px; border-top: 1px solid #e3e5e8; }
+#assistant .chat-ask textarea { min-height: 0; height: 42px; resize: none; overflow-y: hidden; }
+#assistant .chat-ask button { flex: none; }
