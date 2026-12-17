@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}AI 도우미{% endblock %}
+{% block content %}
+<h1>AI 도우미</h1>
+<p class="muted">게시판에 쌓인 글과 댓글을 바탕으로 질문에 답합니다.</p>
+
+<form id="ask-form" class="form">
+  <label>질문
+    <textarea name="question" rows="3" required
+      placeholder="예: 프로세스와 스레드의 문맥 교환 비용은 왜 다른가요?"></textarea>
+  </label>
+  <button class="button primary" type="submit">질문하기</button>
+</form>
+
+<section id="answer-section" hidden>
+  <h2>답변</h2>
+  <p id="answer" class="ai-output"></p>
+
+  <h2>참고 게시글</h2>
+  <ul id="sources" class="post-list"></ul>
+</section>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/assistant.js') }}"></script>
+{% endblock %}

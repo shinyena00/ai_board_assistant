@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}글쓰기{% endblock %}
+{% block content %}
+<h1>글쓰기</h1>
+<form id="post-form" class="form">
+  <label>제목
+    <input name="title" maxlength="200" required autocomplete="off">
+  </label>
+  <label>작성자
+    <input name="author" maxlength="30" required autocomplete="off">
+  </label>
+  <label>태그 <span class="muted">쉼표로 구분</span>
+    <input name="tags" placeholder="예: C, 포인터" autocomplete="off">
+  </label>
+  <label>본문
+    <textarea name="body" rows="12" maxlength="10000" required></textarea>
+  </label>
+  <p id="post-error" class="error" hidden></p>
+  <div class="form-actions">
+    <button class="button primary" type="submit">저장</button>
+    <button id="review-button" class="button" type="button">AI로 점검</button>
+    <a class="button" href="{{ url_for('page_list') }}">취소</a>
+  </div>
+</form>
+
+<section id="review" class="ai-box review" hidden>
+  <h2>AI 점검 결과</h2>
+  <p id="review-status" class="status"></p>
+
+  <div id="review-result" hidden>
+    <h3>중복 가능성 <span id="review-level" class="level"></span></h3>
+    <p id="review-duplicate"></p>
+
+    <h3>제안</h3>
+    <p><strong id="review-action"></strong></p>
+    <p id="review-action-reason"></p>
+    <p id="review-target" hidden>댓글을 달 글: <a id="review-target-link" target="_blank" rel="noopener"></a></p>
+
+    <h3>관련 게시글</h3>
+    <ul id="review-related" class="post-list"></ul>
+
+    <h3>추천 제목</h3>
+    <div class="suggestion">
+      <span id="review-title"></span>
+      <button id="apply-title" class="button small" type="button">적용</button>
+    </div>
+
+    <h3>추천 태그</h3>
+    <div class="suggestion">
+      <div id="review-tags" class="tags"></div>
+      <button id="apply-tags" class="button small" type="button">적용</button>
+    </div>
+
+    <h3>사용한 tool</h3>
+    <ol id="review-tools" class="tool-list"></ol>
+  </div>
+</section>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/write.js') }}"></script>
+{% endblock %}

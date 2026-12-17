@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}게시글 목록{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>게시글 <span id="post-count" class="muted"></span></h1>
+  <a class="button primary" href="{{ url_for('page_write') }}">글쓰기</a>
+</div>
+<p id="status" class="status">불러오는 중…</p>
+<ul id="post-list" class="post-list"></ul>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/list.js') }}"></script>
+{% endblock %}

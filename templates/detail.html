@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}게시글{% endblock %}
+{% block content %}
+<p id="status" class="status">불러오는 중…</p>
+
+<article id="post" data-post-id="{{ post_id }}" hidden>
+  <h1 id="post-title"></h1>
+  <p class="meta">
+    <span id="post-author"></span> · <time id="post-date"></time>
+  </p>
+  <div id="post-tags" class="tags"></div>
+  <div id="post-body" class="body"></div>
+
+  <section class="ai-box">
+    <button id="summary-button" class="button" type="button">AI 요약</button>
+    <p id="summary-output" class="ai-output" hidden></p>
+  </section>
+
+  <section>
+    <h2>댓글 <span id="comment-count" class="muted"></span></h2>
+    <ul id="comment-list" class="comment-list"></ul>
+
+    <form id="comment-form" class="form">
+      <label>작성자
+        <input name="author" maxlength="30" required autocomplete="off">
+      </label>
+      <label>댓글
+        <textarea name="body" rows="3" maxlength="2000" required></textarea>
+      </label>
+      <p id="comment-error" class="error" hidden></p>
+      <button class="button primary" type="submit">댓글 작성</button>
+    </form>
+  </section>
+</article>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/detail.js') }}"></script>
+{% endblock %}
